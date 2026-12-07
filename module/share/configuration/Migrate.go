@@ -7,6 +7,11 @@ import (
 	groupModel "Road-To-Destination-BE/module/group/model"
 	"Road-To-Destination-BE/module/share/configuration/version"
 	"Road-To-Destination-BE/module/share/outbox"
+	bookmarkModel "Road-To-Destination-BE/module/social/bookmark/model"
+	commentModel "Road-To-Destination-BE/module/social/comment/model"
+	followModel "Road-To-Destination-BE/module/social/follow/model"
+	postModel "Road-To-Destination-BE/module/social/post/model"
+	reactionModel "Road-To-Destination-BE/module/social/reaction/model"
 	trackingModel "Road-To-Destination-BE/module/tracking/model"
 	"Road-To-Destination-BE/module/trip/model"
 
@@ -40,6 +45,11 @@ func AutoMigrate(db *gorm.DB) error {
 		&conversationModel.ConversationUserState{},
 		&conversationModel.Message{},
 		&outbox.Event{},
+		&postModel.Post{},
+		&commentModel.PostComment{},
+		&reactionModel.PostReaction{},
+		&bookmarkModel.PostBookmark{},
+		&followModel.UserFollow{},
 	); err != nil {
 		return err
 	}
