@@ -67,6 +67,37 @@ definitions:
       visibility:
         type: boolean
     type: object
+  common.CatalogLocation:
+    properties:
+      id:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      name:
+        type: string
+    type: object
+  common.TripAttachment:
+    properties:
+      available:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      status:
+        type: string
+      type:
+        type: string
+    type: object
+  common.UserProfile:
+    properties:
+      id:
+        type: string
+      username:
+        type: string
+    type: object
   enum.DestinationStatus:
     enum:
     - 0
@@ -368,6 +399,21 @@ definitions:
     required:
     - path
     type: object
+  request.CreateCommentRequest:
+    properties:
+      body:
+        maxLength: 2000
+        type: string
+      clientOperationId:
+        format: uuid
+        type: string
+      parentCommentId:
+        format: uuid
+        type: string
+    required:
+    - body
+    - clientOperationId
+    type: object
   request.CreateGroupRequest:
     properties:
       adminUsernames:
@@ -401,6 +447,33 @@ definitions:
     required:
     - clientMessageId
     - text
+    type: object
+  request.CreatePostRequest:
+    properties:
+      assetIds:
+        items:
+          type: string
+        type: array
+      audience:
+        enum:
+        - authenticated
+        - followers
+        - private
+        type: string
+      body:
+        type: string
+      clientOperationId:
+        format: uuid
+        type: string
+      locationId:
+        format: uuid
+        type: string
+      tripId:
+        format: uuid
+        type: string
+    required:
+    - audience
+    - clientOperationId
     type: object
   request.CreateTripRequest:
     properties:
@@ -575,6 +648,15 @@ definitions:
       password:
         type: string
     type: object
+  request.SetReactionRequest:
+    properties:
+      kind:
+        enum:
+        - like
+        type: string
+    required:
+    - kind
+    type: object
   request.SetTripGraphRequest:
     properties:
       branches:
@@ -608,6 +690,18 @@ definitions:
         type: string
       orderInBranch:
         type: integer
+    type: object
+  request.UpdateCommentRequest:
+    properties:
+      body:
+        maxLength: 2000
+        type: string
+      expectedRevision:
+        minimum: 1
+        type: integer
+    required:
+    - body
+    - expectedRevision
     type: object
   request.UpdateDestinationRequest:
     properties:
@@ -657,6 +751,34 @@ definitions:
     required:
     - expectedRevision
     - text
+    type: object
+  request.UpdatePostRequest:
+    properties:
+      assetIds:
+        items:
+          type: string
+        type: array
+      audience:
+        enum:
+        - authenticated
+        - followers
+        - private
+        type: string
+      body:
+        type: string
+      expectedRevision:
+        minimum: 1
+        type: integer
+      locationId:
+        format: uuid
+        type: string
+        x-nullable: true
+      tripId:
+        format: uuid
+        type: string
+        x-nullable: true
+    required:
+    - expectedRevision
     type: object
   request.UpdatePreferencesRequest:
     properties:
@@ -749,6 +871,24 @@ definitions:
       url:
         type: string
     type: object
+  response.BookmarkListResponse:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/response.PostResponse'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  response.BookmarkResponse:
+    properties:
+      bookmarked:
+        type: boolean
+      postId:
+        type: string
+    type: object
   response.BranchMetadataResponse:
     properties:
       color:
@@ -788,6 +928,46 @@ definitions:
         items:
           $ref: '#/definitions/response.TravelResponse'
         type: array
+    type: object
+  response.CommentListResponse:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/response.CommentResponse'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  response.CommentResponse:
+    properties:
+      author:
+        $ref: '#/definitions/common.UserProfile'
+      body:
+        type: string
+      canDelete:
+        type: boolean
+      canEdit:
+        type: boolean
+      createdTime:
+        type: string
+      deletedAt:
+        type: string
+      editedAt:
+        type: string
+      id:
+        type: string
+      parentCommentId:
+        type: string
+      postId:
+        type: string
+      replayed:
+        type: boolean
+      replyCount:
+        type: integer
+      revision:
+        type: integer
     type: object
   response.ComputeBranchLeg:
     properties:
@@ -940,6 +1120,31 @@ definitions:
         type: integer
       nextEventSeq:
         type: integer
+    type: object
+  response.FollowListItem:
+    properties:
+      followedAt:
+        type: string
+      user:
+        $ref: '#/definitions/common.UserProfile'
+    type: object
+  response.FollowListResponse:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/response.FollowListItem'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  response.FollowResponse:
+    properties:
+      following:
+        type: boolean
+      userId:
+        type: string
     type: object
   response.ForgetPasswordResponse:
     properties:
@@ -1309,6 +1514,52 @@ definitions:
       global_code:
         type: string
     type: object
+  response.PostListResponse:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/response.PostResponse'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  response.PostResponse:
+    properties:
+      audience:
+        type: string
+      author:
+        $ref: '#/definitions/common.UserProfile'
+      body:
+        type: string
+      canDelete:
+        type: boolean
+      canEdit:
+        type: boolean
+      commentCount:
+        type: integer
+      createdTime:
+        type: string
+      editedAt:
+        type: string
+      id:
+        type: string
+      likeCount:
+        type: integer
+      location:
+        $ref: '#/definitions/common.CatalogLocation'
+      replayed:
+        type: boolean
+      revision:
+        type: integer
+      tripAttachment:
+        $ref: '#/definitions/common.TripAttachment'
+      viewerHasBookmarked:
+        type: boolean
+      viewerHasLiked:
+        type: boolean
+    type: object
   response.PreviewLocation:
     properties:
       lat:
@@ -1331,6 +1582,13 @@ definitions:
         items:
           $ref: '#/definitions/response.PreviewLocation'
         type: array
+    type: object
+  response.ReactionResponse:
+    properties:
+      kind:
+        type: string
+      postId:
+        type: string
     type: object
   response.RefreshResponse:
     properties:
@@ -2347,6 +2605,67 @@ paths:
       summary: Mark displayed messages read
       tags:
       - chat
+  /feed:
+    get:
+      parameters:
+      - description: Opaque, viewer- and query-scoped cursor
+        in: query
+        name: cursor
+        type: string
+      - default: 20
+        description: Page size (1-50)
+        in: query
+        name: limit
+        type: integer
+      - default: home
+        description: home or explore
+        in: query
+        name: mode
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PostListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Read the chronological home or explore feed
+      tags:
+      - social-feed
   /friends:
     get:
       description: Accepted friends of the caller, with count. Optional q keeps usernames
@@ -3443,6 +3762,62 @@ paths:
       summary: List groups I have joined
       tags:
       - groups
+  /me/bookmarks:
+    get:
+      parameters:
+      - description: Opaque, viewer- and query-scoped cursor
+        in: query
+        name: cursor
+        type: string
+      - default: 20
+        description: Page size (1-50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.BookmarkListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List own saved posts that remain visible
+      tags:
+      - social-bookmark
   /planning/destination/{destinationId}:
     delete:
       description: Deletes a destination that is still editing. A pin that sits only
@@ -3810,6 +4185,830 @@ paths:
       summary: Preview locations
       tags:
       - planning
+  /posts:
+    get:
+      parameters:
+      - description: Opaque, viewer- and query-scoped cursor
+        in: query
+        name: cursor
+        type: string
+      - default: 20
+        description: Page size (1-50)
+        in: query
+        name: limit
+        type: integer
+      - description: Author UUID
+        format: uuid
+        in: query
+        name: authorId
+        type: string
+      - description: Trip UUID; requires Trip read permission
+        format: uuid
+        in: query
+        name: tripId
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PostListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List currently visible posts
+      tags:
+      - social-post
+    post:
+      consumes:
+      - application/json
+      description: Text and optional Trip/catalog links. Nonempty assetIds returns
+        503 until shared media integration is available. Identical clientOperationId
+        retries return 200 with replayed=true; changed payload returns 409.
+      parameters:
+      - description: Post and client operation UUID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.CreatePostRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PostResponse'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.PostResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Publish a text or trip post
+      tags:
+      - social-post
+  /posts/{postId}:
+    delete:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Deleted or already tombstoned
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Tombstone an owned post
+      tags:
+      - social-post
+    get:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PostResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Read a visible post
+      tags:
+      - social-post
+    patch:
+      consumes:
+      - application/json
+      description: Omitted fields are preserved. Null clears tripId/locationId only.
+        Text, audience and assetIds cannot be null. Nonempty assetIds returns 503
+        until shared media integration is available.
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: Expected revision and changed fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UpdatePostRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PostResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Edit an owned post with an expected revision
+      tags:
+      - social-post
+  /posts/{postId}/bookmark:
+    delete:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Removed or already absent
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove an own bookmark including after access loss
+      tags:
+      - social-bookmark
+    put:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.BookmarkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Privately save a visible post
+      tags:
+      - social-bookmark
+  /posts/{postId}/comments:
+    get:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: Opaque, viewer- and query-scoped cursor
+        in: query
+        name: cursor
+        type: string
+      - default: 20
+        description: Page size (1-50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.CommentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List root comments and retained root placeholders
+      tags:
+      - social-comment
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: Comment and optional parent root UUID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.CreateCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.CommentResponse'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.CommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a comment or reply to a live root
+      tags:
+      - social-comment
+  /posts/{postId}/comments/{commentId}:
+    delete:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: Comment UUID
+        format: uuid
+        in: path
+        name: commentId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Deleted or already tombstoned
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Tombstone a comment as its author or post owner
+      tags:
+      - social-comment
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: Comment UUID
+        format: uuid
+        in: path
+        name: commentId
+        required: true
+        type: string
+      - description: Expected revision and body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UpdateCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.CommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Edit an owned comment with an expected revision
+      tags:
+      - social-comment
+  /posts/{postId}/comments/{commentId}/replies:
+    get:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: Comment UUID
+        format: uuid
+        in: path
+        name: commentId
+        required: true
+        type: string
+      - description: Opaque, viewer- and query-scoped cursor
+        in: query
+        name: cursor
+        type: string
+      - default: 20
+        description: Page size (1-50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.CommentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List live replies to a root
+      tags:
+      - social-comment
+  /posts/{postId}/reaction:
+    delete:
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Removed or already absent
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove an own reaction including after access loss
+      tags:
+      - social-reaction
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: 'Reaction kind: like'
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.SetReactionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.ReactionResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Like a visible post idempotently
+      tags:
+      - social-reaction
   /realtime/conversations/{conversationId}:
     get:
       description: Pushes sync hints and transient typing. Durable writes use REST.
@@ -5369,6 +6568,233 @@ paths:
       summary: List public trips
       tags:
       - trips
+  /users/{userId}/follow:
+    delete:
+      parameters:
+      - description: User UUID
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Removed or already absent
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove own directed follow idempotently
+      tags:
+      - social-follow
+    put:
+      parameters:
+      - description: User UUID
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.FollowResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Follow another user idempotently
+      tags:
+      - social-follow
+  /users/{userId}/followers:
+    get:
+      parameters:
+      - description: User UUID
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Opaque, viewer- and query-scoped cursor
+        in: query
+        name: cursor
+        type: string
+      - default: 20
+        description: Page size (1-50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.FollowListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List a user's followers
+      tags:
+      - social-follow
+  /users/{userId}/following:
+    get:
+      parameters:
+      - description: User UUID
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Opaque, viewer- and query-scoped cursor
+        in: query
+        name: cursor
+        type: string
+      - default: 20
+        description: Page size (1-50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.FollowListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List a user's following
+      tags:
+      - social-follow
 securityDefinitions:
   BearerAuth:
     description: Type "Bearer" followed by a space and JWT token.
