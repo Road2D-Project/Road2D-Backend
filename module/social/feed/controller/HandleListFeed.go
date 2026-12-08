@@ -1,0 +1,51 @@
+package controller
+
+import (
+	"Road-To-Destination-BE/module/social/feed/model"
+	"Road-To-Destination-BE/module/social/internal/common"
+	"Road-To-Destination-BE/module/social/internal/httpx"
+	"Road-To-Destination-BE/utils/enum"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+// HandleListFeed Read the chronological home or explore feed.
+// @Summary Read the chronological home or explore feed
+// @Tags social-feed
+// @Produce json
+// @Security BearerAuth
+// @Param cursor query string false "Opaque, viewer- and query-scoped cursor"
+// @Param limit query int false "Page size (1-50)" default(20)
+// @Param mode query string false "home or explore" default(home)
+// @Success 200 {object} response.PostListResponse
+// @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
+// @Router /feed [get]
+func (ctrl *FeedController) HandleListFeed() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		actor, ok := httpx.RequireCurrentUserID(c)
+		if !ok {
+			return
+		}
+		page, ok := httpx.ParsePaginationQuery(c)
+		if !ok {
+			return
+		}
+		raw := c.DefaultQuery("mode", "home")
+		if len(c.Request.URL.Query()["mode"]) > 1 {
+			httpx.RespondWithError(c, common.ErrInvalidInput)
+			return
+		}
+		mode, err := enum.FeedModeString(raw)
+		if err != nil {
+			httpx.RespondWithError(c, common.ErrInvalidInput)
+			return
+		}
+		out, err := ctrl.service.List(c.Request.Context(), model.FeedQuery{ViewerID: actor, Mode: mode, Cursor: page.Cursor, Limit: page.Limit})
+		if err != nil {
+			httpx.RespondWithError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, out)
+	}
+}
