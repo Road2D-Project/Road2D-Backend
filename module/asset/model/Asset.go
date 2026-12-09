@@ -10,9 +10,11 @@ import (
 
 type MediaAsset struct {
 	utils.Base
-	UploaderId     *uuid.UUID
-	ReferenceId    *uuid.UUID
-	OrderInStorage *int
+	// No cascade FK: cleanup must survive Trip/Conversation deletion.
+	ReservedConversationID *uuid.UUID `json:"-" gorm:"type:uuid;index"`
+	UploaderId             *uuid.UUID
+	ReferenceId            *uuid.UUID
+	OrderInStorage         *int
 	// Legacy upload URL column retained for compatibility; new writes leave it empty.
 	Url         string `json:"-"`
 	ObjectPath  string `json:"-" gorm:"type:text"`

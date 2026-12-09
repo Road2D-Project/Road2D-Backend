@@ -46,6 +46,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&conversationModel.Conversation{},
 		&conversationModel.ConversationUserState{},
 		&conversationModel.Message{},
+		&conversationModel.MessageAttachment{},
 		&outbox.Event{},
 		&postModel.Post{},
 		&commentModel.PostComment{},

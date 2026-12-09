@@ -21,6 +21,42 @@ type assetRecords struct {
 	completeErr error
 }
 
+type messageScopePolicy struct{ err error }
+
+func (p *messageScopePolicy) AuthorizeMessageUpload(context.Context, uuid.UUID, uuid.UUID) error {
+	return p.err
+}
+func TestMessageUploadRequiresConversationAndCurrentMembership(t *testing.T) {
+	actor, conversation := uuid.New(), uuid.New()
+	records, storage := &assetRecords{}, &assetStorage{}
+	policy := &messageScopePolicy{}
+	svc := service.NewAssetMediaService(records, storage).WithMessageUploads(policy)
+	in := uploadInput()
+	support := enum.MESSAGE
+	in.AccessSupport = &support
+	if _, err := svc.CreatePendingAsset(t.Context(), actor, in); !errors.Is(err, service.ErrInvalidInput) {
+		t.Fatalf("unscoped upload: %v", err)
+	}
+	in.ConversationID = &conversation
+	policy.err = service.ErrAssetNotFound
+	if _, err := svc.CreatePendingAsset(t.Context(), actor, in); !errors.Is(err, service.ErrAssetNotFound) {
+		t.Fatalf("unauthorized upload: %v", err)
+	}
+	policy.err = nil
+	out, err := svc.CreatePendingAsset(t.Context(), actor, in)
+	if err != nil || records.row.ReservedConversationID == nil || *records.row.ReservedConversationID != conversation {
+		t.Fatalf("reservation: %v", err)
+	}
+	policy.err = service.ErrAssetNotFound
+	if _, err := svc.Confirm(t.Context(), actor, out.AssetId); !errors.Is(err, service.ErrAssetNotFound) || storage.headCalls != 0 {
+		t.Fatalf("lost membership confirm: %v", err)
+	}
+	records.row.Status = enum.CONFIRMED
+	if _, err := svc.GetAsset(t.Context(), actor, out.AssetId); !errors.Is(err, service.ErrAssetNotFound) || storage.viewCalls != 0 {
+		t.Fatalf("uploader bypass: %v", err)
+	}
+}
+
 type attachmentPolicy struct {
 	err   error
 	calls int

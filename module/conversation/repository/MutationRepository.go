@@ -22,6 +22,9 @@ type MutationRepository struct {
 
 func NewMutationRepository(db *gorm.DB) *MutationRepository { return &MutationRepository{db: db} }
 
+// TransactionDB is an infrastructure wiring hook; never pass it to services.
+func (r *MutationRepository) TransactionDB() *gorm.DB { return r.db }
+
 // Lock order matches planning. The member SHARE lock also guards against roster
 // updates that do not yet acquire a parent-trip lock. Callbacks perform DB IO only.
 func (r *MutationRepository) Transaction(ctx context.Context, actor, id uuid.UUID, run func(*MutationRepository) error) error {

@@ -44,6 +44,6 @@ func (m *MediaAssetController) HandleConfirm() gin.HandlerFunc {
 }
 func (m *MediaAssetController) getMediaService() *service.AssetMediaService {
 	repo := repository.NewAssetRepository(m.db)
-	svc := service.NewAssetMediaService(repo, m.storageClient).WithAttachmentReads(m.attachmentReads)
+	svc := service.NewAssetMediaService(repo, m.storageClient).WithAttachmentReads(m.attachmentReads).WithMessageUploads(m.messageUploads)
 	return svc
 }

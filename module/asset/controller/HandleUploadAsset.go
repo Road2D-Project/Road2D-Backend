@@ -12,6 +12,7 @@ import (
 
 // HandleUploadAsset  Create request sign asset with pending status and gain asset and url
 // @Summary Handle upload asset request
+// @Description access_support=message requires conversationId and current active Trip membership. The resulting asset is reserved for that conversation; Post/Comment uploads carry no conversationId.
 // @Tags asset
 // @Produce json
 // @Security BearerAuth

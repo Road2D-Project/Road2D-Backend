@@ -30,6 +30,14 @@ type ChatController struct {
 	events      *service.EventReplayService
 	auth        *middleware.AuthenticationMiddleware
 	sendLimiter MessageSendLimiter
+	newAssets   func(*gorm.DB) service.MessageAssets
+	db          *gorm.DB
+}
+
+func (ctrl *ChatController) WithMessageAssets(factory func(*gorm.DB) service.MessageAssets) *ChatController {
+	ctrl.newAssets = factory
+	ctrl.reads.WithMessageAssets(factory(ctrl.db))
+	return ctrl
 }
 
 type MessageSendLimiter interface{ RequireLimiter() gin.HandlerFunc }
@@ -42,13 +50,19 @@ func (ctrl *ChatController) WithPollCards(reader service.PollCardReader) *ChatCo
 func NewChatController(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sendLimiter MessageSendLimiter) *ChatController {
 	reads := repository.NewConversationRepository(db)
 	mutations := repository.NewMutationRepository(db)
+	ctrl := &ChatController{db: db}
 	transaction := func(ctx context.Context, actor, id uuid.UUID, run func(service.ChatWrite) error) error {
 		return mutations.Transaction(ctx, actor, id, func(tx *repository.MutationRepository) error {
-			return run(service.ChatWrite{Conversation: tx.Conversation, Member: tx.Member, Now: tx.Now, Messages: tx, State: tx, Events: tx})
+			write := service.ChatWrite{Conversation: tx.Conversation, Member: tx.Member, Now: tx.Now, Messages: tx, State: tx, Events: tx}
+			if ctrl.newAssets != nil {
+				write.Assets = ctrl.newAssets(tx.TransactionDB())
+			}
+			return run(write)
 		})
 	}
-	return &ChatController{reads: service.NewConversationService(reads), messages: service.NewMessageService(transaction),
-		state: service.NewConversationStateService(transaction), events: service.NewEventReplayService(reads), auth: auth, sendLimiter: sendLimiter}
+	ctrl.reads, ctrl.messages = service.NewConversationService(reads), service.NewMessageService(transaction)
+	ctrl.state, ctrl.events, ctrl.auth, ctrl.sendLimiter = service.NewConversationStateService(transaction), service.NewEventReplayService(reads), auth, sendLimiter
+	return ctrl
 }
 
 func (ctrl *ChatController) RegisterRoutes(router *gin.RouterGroup) {

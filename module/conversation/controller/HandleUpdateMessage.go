@@ -6,8 +6,8 @@ import (
 	"net/http"
 )
 
-// HandleUpdateMessage edits only the sender's ordinary text at an expected revision.
-// @Summary Edit text message
+// HandleUpdateMessage edits the sender's text or nonempty media caption at an expected revision.
+// @Summary Edit message text or media caption
 // @Tags chat
 // @Accept json
 // @Produce json

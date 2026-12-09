@@ -14,6 +14,12 @@ type MediaAssetController struct {
 	auth            *middleware.AuthenticationMiddleware
 	db              *gorm.DB
 	attachmentReads service.AttachmentReadAuthorizer
+	messageUploads  service.MessageUploadAuthorizer
+}
+
+func (m *MediaAssetController) WithMessageUploads(auth service.MessageUploadAuthorizer) *MediaAssetController {
+	m.messageUploads = auth
+	return m
 }
 
 func (m *MediaAssetController) WithAttachmentReads(reads service.AttachmentReadAuthorizer) *MediaAssetController {

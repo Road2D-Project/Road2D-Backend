@@ -27,6 +27,15 @@ func NewContentAssets(tx *gorm.DB) *ContentAssets { return &ContentAssets{db: tx
 // ClaimAssets must run in the caller's transaction, after locking the parent.
 // Deterministic lock order also protects against simultaneous claims by two posts.
 func (a *ContentAssets) ClaimAssets(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) error {
+	return a.claimAssets(ctx, actor, nil, ids)
+}
+func (a *ContentAssets) ClaimMessageAssets(ctx context.Context, actor, conversation uuid.UUID, ids []uuid.UUID) error {
+	if conversation == uuid.Nil {
+		return service.ErrInvalidInput
+	}
+	return a.claimAssets(ctx, actor, &conversation, ids)
+}
+func (a *ContentAssets) claimAssets(ctx context.Context, actor uuid.UUID, conversation *uuid.UUID, ids []uuid.UUID) error {
 	ordered := append([]uuid.UUID(nil), ids...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].String() < ordered[j].String() })
 	for _, id := range ordered {
@@ -42,6 +51,9 @@ func (a *ContentAssets) ClaimAssets(ctx context.Context, actor uuid.UUID, ids []
 			return service.ErrAssetNotFound
 		}
 		if row.Status != enum.CONFIRMED || row.ClaimedAt != nil || row.ReferenceId != nil || row.ObjectPath == "" {
+			return service.ErrAssetConflict
+		}
+		if (conversation == nil && row.ReservedConversationID != nil) || (conversation != nil && (row.ReservedConversationID == nil || *conversation != *row.ReservedConversationID)) {
 			return service.ErrAssetConflict
 		}
 		now := time.Now().UTC()

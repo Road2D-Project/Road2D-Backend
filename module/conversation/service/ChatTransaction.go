@@ -34,6 +34,7 @@ type ChatWrite struct {
 	Messages     MessageStore
 	State        UserStateStore
 	Events       ConversationEventAppender
+	Assets       MessageAssets
 }
 
 // ChatTransaction supplies capabilities bound to one database transaction.
