@@ -241,6 +241,15 @@ definitions:
       updatedTime:
         type: string
     type: object
+  model.OptionResult:
+    properties:
+      label:
+        type: string
+      optionId:
+        type: string
+      voteCount:
+        type: integer
+    type: object
   model.PlaceType:
     properties:
       createdTime:
@@ -252,6 +261,25 @@ definitions:
         type: string
       updatedTime:
         type: string
+    type: object
+  model.Result:
+    properties:
+      closedAt:
+        type: string
+      eligibleVoterCount:
+        type: integer
+      isTie:
+        type: boolean
+      options:
+        items:
+          $ref: '#/definitions/model.OptionResult'
+        type: array
+      totalVotes:
+        type: integer
+      winnerOptionIds:
+        items:
+          type: string
+        type: array
     type: object
   model.RouteStep:
     properties:
@@ -369,6 +397,11 @@ definitions:
     required:
     - destinationId
     type: object
+  request.CancelPollRequest:
+    properties:
+      reason:
+        type: string
+    type: object
   request.ComputeBranchPoint:
     properties:
       destinationId:
@@ -466,6 +499,20 @@ definitions:
     required:
     - clientMessageId
     - text
+    type: object
+  request.CreatePollRequest:
+    properties:
+      clientMessageId:
+        format: uuid
+        type: string
+      endsAt:
+        type: string
+      options:
+        items:
+          $ref: '#/definitions/request.TextOption'
+        type: array
+      question:
+        type: string
     type: object
   request.CreatePostRequest:
     properties:
@@ -693,6 +740,15 @@ definitions:
     - branches
     - openTail
     type: object
+  request.TextOption:
+    properties:
+      kind:
+        enum:
+        - text
+        type: string
+      label:
+        type: string
+    type: object
   request.UpdateBranchRequest:
     properties:
       color:
@@ -855,6 +911,12 @@ definitions:
     - assetName
     - contentType
     - sizeBytes
+    type: object
+  request.VoteRequest:
+    properties:
+      optionId:
+        format: uuid
+        type: string
     type: object
   response.AddressComponent:
     properties:
@@ -1487,6 +1549,8 @@ definitions:
         type: string
       kind:
         type: string
+      poll:
+        $ref: '#/definitions/response.PollCard'
       replyToMessageId:
         type: string
       revision:
@@ -1497,6 +1561,19 @@ definitions:
         type: integer
       text:
         type: string
+    type: object
+  response.OptionResponse:
+    properties:
+      id:
+        type: string
+      kind:
+        type: string
+      label:
+        type: string
+      position:
+        type: integer
+      voteCount:
+        type: integer
     type: object
   response.PlaceDetail:
     properties:
@@ -1574,6 +1651,104 @@ definitions:
       compound_code:
         type: string
       global_code:
+        type: string
+    type: object
+  response.PollCard:
+    properties:
+      canManage:
+        type: boolean
+      canVote:
+        type: boolean
+      endsAt:
+        type: string
+      id:
+        type: string
+      isExpired:
+        type: boolean
+      options:
+        items:
+          $ref: '#/definitions/response.PollCardOption'
+        type: array
+      question:
+        type: string
+      revision:
+        type: integer
+      status:
+        type: string
+      totalVotes:
+        type: integer
+      viewerOptionId:
+        type: string
+    type: object
+  response.PollCardOption:
+    properties:
+      id:
+        type: string
+      label:
+        type: string
+      voteCount:
+        type: integer
+    type: object
+  response.PollListResponse:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/response.PollResponse'
+        type: array
+      nextBeforeId:
+        type: string
+    type: object
+  response.PollResponse:
+    properties:
+      canManage:
+        type: boolean
+      canVote:
+        type: boolean
+      cancellationReason:
+        type: string
+      closeReason:
+        type: string
+      closedAt:
+        type: string
+      conversationId:
+        type: string
+      createdTime:
+        type: string
+      creatorId:
+        type: string
+      eligibleVoterCount:
+        type: integer
+      endsAt:
+        type: string
+      id:
+        type: string
+      isExpired:
+        type: boolean
+      messageId:
+        type: string
+      options:
+        items:
+          $ref: '#/definitions/response.OptionResponse'
+        type: array
+      question:
+        type: string
+      replayed:
+        type: boolean
+      result:
+        $ref: '#/definitions/model.Result'
+      revision:
+        type: integer
+      status:
+        enum:
+        - open
+        - closed
+        - cancelled
+        type: string
+      totalVotes:
+        type: integer
+      viewerOptionId:
         type: string
     type: object
   response.PostAssetResponse:
@@ -2782,6 +2957,123 @@ paths:
       summary: Edit text message
       tags:
       - chat
+  /conversations/{conversationId}/polls:
+    get:
+      parameters:
+      - description: Conversation UUID
+        format: uuid
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      - description: Lifecycle status
+        enum:
+        - open
+        - closed
+        - cancelled
+        in: query
+        name: status
+        type: string
+      - description: nextBeforeId from the preceding page
+        format: uuid
+        in: query
+        name: beforeId
+        type: string
+      - description: Page size, default 20, maximum 50
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PollListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List a conversation's polls
+      tags:
+      - poll
+    post:
+      consumes:
+      - application/json
+      description: Active members only. Require 2-10 immutable text options, a future
+        endsAt and clientMessageId. Same-payload retries return 200; changed retries
+        return 409. Destination options are deferred.
+      parameters:
+      - description: Conversation UUID
+        format: uuid
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      - description: Question, deadline, and text options
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.CreatePollRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PollResponse'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.PollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a text poll in a trip conversation
+      tags:
+      - poll
   /conversations/{conversationId}/preferences:
     patch:
       consumes:
@@ -4458,6 +4750,261 @@ paths:
       summary: Preview locations
       tags:
       - planning
+  /polls/{pollId}:
+    get:
+      parameters:
+      - description: Poll UUID
+        format: uuid
+        in: path
+        name: pollId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Read a poll as a current active trip member
+      tags:
+      - poll
+  /polls/{pollId}/cancel:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Poll UUID
+        format: uuid
+        in: path
+        name: pollId
+        required: true
+        type: string
+      - description: Optional reason, maximum 500 characters
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/request.CancelPollRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Cancel a poll as its creator or a trip leader/admin
+      tags:
+      - poll
+  /polls/{pollId}/close:
+    post:
+      parameters:
+      - description: Poll UUID
+        format: uuid
+        in: path
+        name: pollId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Close a poll as its creator or a trip leader/admin
+      tags:
+      - poll
+  /polls/{pollId}/vote:
+    delete:
+      parameters:
+      - description: Poll UUID
+        format: uuid
+        in: path
+        name: pollId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Withdraw the caller's vote before the deadline
+      tags:
+      - poll
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Poll UUID
+        format: uuid
+        in: path
+        name: pollId
+        required: true
+        type: string
+      - description: An option of this poll
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.VoteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.PollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Cast or replace a poll vote before its deadline
+      tags:
+      - poll
   /posts:
     get:
       parameters:

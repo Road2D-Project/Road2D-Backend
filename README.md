@@ -27,6 +27,7 @@ Travel (one trip's snapshot of a leg; frozen rows are history)
 ```
 
 - **authentication** — register, login, refresh, profile, forget / reset password
+- **poll** — text-only single-choice polls in Trip chat, change/withdraw vote, deadlines, frozen results and chat invalidation events. See [Poll API and lifecycle](module/poll/README.md). Destination/location choices remain deferred.
 - **social** — text/trip/media posts, one-level comments/replies with media, likes, private bookmarks, directed follows, and chronological feeds. Post and Comment assets inherit parent visibility and use shared Asset cleanup. See [Social API and contracts](module/social/README.md).
 - **maps** — Goong v2 playground: autocomplete, place detail, geocode, directions, trip TSP
 - **realtime / tracking** — WebSocket rooms, GPS tracking, checkpoint recovery, and Redis Streams redirect workers. See [realtime](docs/realtime.md), [off-route rules](docs/tracking-deviation.md), and [stream operations](docs/tracking-streams.md).
