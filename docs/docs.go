@@ -5657,7 +5657,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Pushes sync hints and transient typing. Durable writes use REST. Browser clients may authenticate with access_token as described in docs/chatting.md.",
+                "description": "Pushes sync hints and transient typing. Durable writes use REST. Browser clients may authenticate with access_token as described in docs/architecture/chatting.md.",
                 "tags": [
                     "Chatting"
                 ],

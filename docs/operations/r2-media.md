@@ -93,28 +93,12 @@ cached as serialized JSON because they contain signed URLs. Database columns
 their Go model fields are `AvatarPath` and `ImagePath`. Internal paths never appear
 in profile/trip JSON. No schema or existing-image migration is performed.
 
-## Future video and audio attachments
+## Shared Asset integration
 
-The shared service supports the agreed limits without accepting video as an avatar:
+The adapter supports the configured image/video/audio MIME policies. Persistent upload reservation, metadata confirmation and Post/Comment attachment lifecycle belong to [Asset](../../module/asset/README.md); [Social](../../module/social/README.md) supplies parent visibility and ordering. An accepted storage MIME does not imply that every content endpoint accepts that type. Message attachment integration is not implemented.
 
-```go
-media := objectStorage.NewMediaService("attachments", r2Client, objectStorage.MediaExt)
-signed, err := media.RequestUpload(ctx, ownerID, "video/mp4", sizeBytes)
-// Return signed to the uploader and wait for the upload to finish.
-viewURL, err := media.Confirm(ctx, ownerID, signed.Path)
-// Save signed.Path in the feature's attachment record only after Confirm succeeds.
-// Generate later viewing links with r2Client.DownloadURL(ctx, "attachments", savedPath).
-```
+Avatar and cover workflows described above retain their existing ownership. Do not copy their path-based confirmation contracts into the Asset ID API. Inspection/transcoding, duration enforcement and immutable final-key promotion remain absent. PUT and GET URL expiry does not establish byte inspection or instant revocation.
 
-The future feature must authorize the owner and record relationship on every
-request. This change does not introduce an attachment table, chat API, transcoding,
-or video/audio routes before there is a feature to own those records.
+## References
 
-Content-Type checking validates metadata, not the media bytes or codec. Direct
-uploads can leave unconfirmed objects if a user abandons the flow. Per-file limits
-are not total account quotas; retention and aggregate quotas can be added by the
-owning feature.
-
-References: [R2 Go SDK](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/),
-[presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/),
-[CORS](https://developers.cloudflare.com/r2/buckets/cors/).
+[Adapter boundary](../../module/objectStorage/README.md), [R2 Go SDK](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/), [presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), [CORS](https://developers.cloudflare.com/r2/buckets/cors/).

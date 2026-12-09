@@ -1,7 +1,7 @@
 # PostgreSQL outbox
 
 The outbox is a durable list of work to perform after a domain transaction
-commits. Message/read/preferences changes and their event are written in the
+commits. Message/read/preferences and Poll changes and their event are written in the
 same PostgreSQL transaction. A failed event insert rolls back the domain change.
 Chat dispatch polls PostgreSQL directly; Redis Streams continue to serve the
 independent tracking workers.
@@ -149,3 +149,9 @@ and dispatched-retention indexes. Useful operational signals are pending count,
 age of the oldest pending row, attempt counts and dispatch errors. A failed
 earlier event intentionally stalls later events for that conversation until it
 recovers; do not manually mark it complete without assessing replay and fanout.
+
+## Producer ownership
+
+Poll creation and vote/close/cancel mutations append to the same Conversation sequence. Replay and delivery explicitly include `poll.updated`, `poll.closed`, and `poll.cancelled`; publication uses `chat.messageCreated` with a Poll ID. See [Poll](../../module/poll/README.md) for lifecycle rules.
+
+Asset cleanup does **not** use `outbox_events`: `media_asset.status` plus `cleanup_after` form its independent durable deletion queue. Content detach persists this intent in its transaction; an Asset worker performs storage calls later. Historical plans assigning storage cleanup to this outbox are not the current implementation. See [Asset](../../module/asset/README.md) and [runtime operations](../operations/runtime.md).

@@ -2,9 +2,9 @@
 
 The shared WebSocket runtime serves tracking plus separate conversation and
 personal hubs. The chat endpoints and wire commands are in [chatting](chatting.md).
-Off-route detection, lives, and redirect rules are in [tracking deviation](tracking-deviation.md).
-Checkpoint recovery and worker operations are in [tracking streams](tracking-streams.md).
-The original sketch walkthrough is [research material](research/road2d_websocket_main_explanation.md),
+Off-route detection, lives, and redirect rules are in [tracking deviation](../specifications/tracking-deviation.md).
+Checkpoint recovery and worker operations are in [tracking streams](../operations/tracking-streams.md).
+The original sketch walkthrough is [research material](../research/road2d_websocket_main_explanation.md),
 not the current protocol specification.
 
 ## What this package owns
@@ -252,7 +252,7 @@ the `status` field used by a `tracking.redirect` lifecycle event.
 After process recovery, stored coordinates retain their old `observedAt` and
 `awaitingFreshPosition` is true. They must not be treated as live GPS. The
 coordinator waits for a new accepted position before resuming tracking calculations.
-See [checkpoint timing and recovery](tracking-streams.md#checkpoint-timing-and-recovery).
+See [checkpoint timing and recovery](../operations/tracking-streams.md#checkpoint-timing-and-recovery).
 
 `OnTick` remains every 500 ms. It drains worker results, advances redirect jobs,
 applies snap results, broadcasts positions, and offers dirty checkpoints when due.
@@ -280,5 +280,5 @@ checkpoint flush within the shutdown deadline.
 
 An abrupt process kill cannot perform that drain. The next authorized connection
 reconstructs its room from the last successfully persisted checkpoint. See
-[delivery and acknowledgement](tracking-streams.md#delivery-retries-and-acknowledgement)
+[delivery and acknowledgement](../operations/tracking-streams.md#delivery-retries-and-acknowledgement)
 for the independent worker/result recovery boundaries.

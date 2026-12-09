@@ -1,8 +1,37 @@
 # Planning, route, and trip
 
-How a planned ride becomes a route. Graph rules (main branch, split, merge, `openTail`) stay in the [README](../README.md#trip-graph-input-graphbranch). This page is the technical half: services, the worker pool, the four models, and the caches.
+Canonical Trip route planning contract: graph input, services, worker pool, storage models and caches. Graph rules are defined below rather than duplicated in the repository overview.
 
 Covered work starts at `88a3f9c`.
+
+## Trip graph input
+
+The client sends the graph through `PUT /trips/:tripId/graph` as destination ids (`SetTripGraphRequest.Branches`, a `[][]uuid`) plus an `openTail` flag per branch. `GET /trips/:tripId/graph` returns that route for any active member, including after the trip leaves `planning`. Each route branch lists its stops and the stored travels between them; a missing hop is null. `GET /trips/:tripId/travels` returns only those stored hops and does not recompute. The service resolves those ids to `Destination` rows and `BuildTripBranches` (`module/trip/model/BranchGraphes.go`) turns the resolved `BranchGraph` (`[][]Destination`) into `TripBranch` + `BranchDestination` rows. The write response is a `TripDetailResponse`: the trip plus its route branches with the audit columns dropped.
+
+Creating a trip also inserts one **draft** branch (`IsDraft`, label `Draft`). It is an inbox for pins that are not on the ride yet. Compute, `GET .../graph`, and `GET .../travels` skip it. Replacing the route graph does not delete it. `GET /trips/:tripId/draft` lists those pins; `POST /trips/:tripId/draft` appends one that already exists. Deleting a destination that sits only on draft branches removes the row immediately. A destination that also sits on a route branch still goes through the route-graph checks.
+
+Rules:
+
+- `graph[0]` is the **main** branch. It has no `splitFrom` / `mergeTo`.
+- For every branch, `branch[0]` and `branch[len-1]` are its endpoints.
+- Every `graph[n>0]` is a **sub** branch: `branch[0]` is the **split** point and `branch[len-1]` is the **merge** point. Both must appear in at least one other branch, otherwise the sub branch is disconnected and the input is rejected.
+- Destinations may **overlap** across branches (a stop can appear in main and in a sub). Only the endpoints carry split / merge meaning.
+- A destination must not appear twice within the same branch (`idx_branch_dest` is unique per branch).
+- Order of stops inside a branch is the slice index (`OrderInBranch`), including the split / merge stops.
+
+```text
+graph = [
+  [d0, d1, d2, d4, d5, d9],   // main
+  [d1, d3, d9],               // sub: split at d1, merge at d9
+  [d0, d4, d6, d7, d8, d9],   // sub: split at d0, merge at d9, overlaps main at d4
+]
+```
+
+Validation is deliberately loose: the backend only checks that endpoints connect to the graph. It does not verify geographic plausibility or that a split point precedes its merge point on the parent branch — the client owns that.
+
+`openTail[i] = true` makes the merge optional for sub branch `i`: the branch still splits at its first stop but ends without rejoining, so `mergeTo` stays nil and its last stop does not have to appear anywhere else. `openTail[0]` is always false, since the main branch has no merge. This covers a one-way detour such as a scout run or a rider dropping off. The graph can only be replaced while the trip is `planning`.
+
+Source: [graph representation and validation](../../module/trip/model/GraphBranches.go), [request DTO](../../module/trip/model/request/SetTripGraphRequest.go).
 
 ## Contents
 
@@ -26,11 +55,11 @@ Covered work starts at `88a3f9c`.
 flowchart TD
   create[Create trip and its draft branch] --> fork[Fork a location into a destination]
   fork --> draft["POST /trips/:id/draft"]
-  draft --> graph["PUT /trips/:id/graph"]
-  graph --> preview["POST /trips/:id/compute"]
+  draft --> routeGraph["PUT /trips/:id/graph"]
+  routeGraph --> preview["POST /trips/:id/compute"]
   preview --> look[Polyline only, trip unchanged]
-  graph --> lock[Lock the trip]
-  lock --> later[ComputeTrip reuses a frozen Travel]
+  routeGraph --> compute["POST /trips/:id/travels"]
+  compute --> persisted[Persist current travel snapshots]
 ```
 
 1. Create the trip and invite members. The same transaction inserts one draft branch (`IsDraft`, label `Draft`). That branch is an inbox. It is not a ride.

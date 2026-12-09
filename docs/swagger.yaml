@@ -5838,7 +5838,7 @@ paths:
   /realtime/conversations/{conversationId}:
     get:
       description: Pushes sync hints and transient typing. Durable writes use REST.
-        Browser clients may authenticate with access_token as described in docs/chatting.md.
+        Browser clients may authenticate with access_token as described in docs/architecture/chatting.md.
       parameters:
       - description: Conversation UUID
         in: path

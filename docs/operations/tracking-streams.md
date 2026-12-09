@@ -3,8 +3,8 @@
 The tracking server owns live room state. Redis Streams distributes redirect
 calculations to separate workers. PostgreSQL stores recovery checkpoints and
 completed redirect results. The WebSocket protocol is described in
-[realtime rooms](realtime.md); the off-route rules are in
-[tracking deviation](tracking-deviation.md).
+[realtime rooms](../architecture/realtime.md); the off-route rules are in
+[tracking deviation](../specifications/tracking-deviation.md).
 
 ## Responsibilities and data flow
 
@@ -247,7 +247,7 @@ a separate database operation and should be scoped to the intended test trip.
 
 ## Verification and current limits
 
-See [the simulator guide](../internal/test-realtime/README.md#kiểm-tra-checkpoint-và-redis-worker)
+See [the simulator guide](../../internal/test-realtime/README.md#kiểm-tra-checkpoint-và-redis-worker)
 for the live test procedure. The cloud smoke run verified redirect round-trip,
 rejoin, disconnect/reconnect, stay transitions, and checkpoint recovery after an
 API server crash. Worker-crash reclamation and reuse of saved results are covered

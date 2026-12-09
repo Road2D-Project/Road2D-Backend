@@ -67,7 +67,7 @@ Server mặc định `http://127.0.0.1:8080`. Dùng `127.0.0.1` để khỏi đ�
 Với DB và Redis trên cloud, cấu hình `DB_URL` và `REDIS_URL` trong `.env` ở gốc
 repo. Dùng `rediss://` khi Redis yêu cầu TLS. Server và worker phải dùng cùng
 DB/schema, Redis database và cấu hình quota Goong. Không cần bật container DB
-hay Redis local. Xem [hướng dẫn Redis Streams](../../docs/tracking-streams.md)
+hay Redis local. Xem [hướng dẫn Redis Streams](../../docs/operations/tracking-streams.md)
 để cấu hình kết nối, kiểm tra stream/group và dọn dữ liệu test.
 
 Chạy migration khi có thay đổi schema, rồi giữ server và worker ở hai terminal
@@ -126,7 +126,7 @@ Test Go trong `module/tracking/worker` kiểm tra reclaim sau worker crash và t
 sử dụng result đã lưu; muốn xác minh tương tự trên cloud cần một bài kill worker
 riêng khi job còn pending.
 
-Xóa stream sau test theo [hướng dẫn cleanup](../../docs/tracking-streams.md#clean-up-after-a-test).
+Xóa stream sau test theo [hướng dẫn cleanup](../../docs/operations/tracking-streams.md#clean-up-after-a-test).
 Việc đó giữ nguyên checkpoint và result trong PostgreSQL; user reconnect vẫn có
 thể nhận snapshot cũ.
 

@@ -1,4 +1,6 @@
-# Text polls in trip conversations
+# Poll
+
+## Overview
 
 This increment implements the text-only subset of Phase 3 in
 `docs/prompt/social-chat-plan.md`. Destination/mixed options, location attachments,
@@ -9,7 +11,45 @@ Run `go run . migrate` before starting the updated API. Models create `polls`,
 Trip/Conversation/Message constraints, lifecycle checks and query indexes. Migration
 is idempotent and does not publish application polls.
 
-## Rules
+
+## Terminology
+
+An option is an immutable text candidate. A ballot is one member's current choice. A result snapshot freezes eligible counts at closure; it is not the live membership tally.
+
+## Design
+
+Services consume transaction-bound Conversation, Poll, option and vote capabilities. Poll owns ballots/lifecycle; Conversation owns the message and sequence. The adapter does not mutate routes or require TripPlanning for text Polls.
+
+## Data Model
+
+```mermaid
+erDiagram
+    MESSAGES ||--o| POLLS : embeds
+    CONVERSATIONS ||--o{ POLLS : scopes
+    TRIPS ||--o{ POLLS : scopes
+    USERS o|--o{ POLLS : creates
+    POLLS ||--o{ POLL_OPTIONS : offers
+    POLLS ||--o{ POLL_VOTES : collects
+    POLL_OPTIONS ||--o{ POLL_VOTES : selected
+    USERS ||--o{ POLL_VOTES : casts
+```
+
+Message ID is unique. Composite FKs require a matching Trip/Conversation/Message and an option from the same Poll. Votes have composite `(poll_id, user_id)` identity. Options have unique normalized label and position within Poll. Database checks enforce lifecycle shape; the service enforces 2–10 options and publication permissions. User deletion removes live ballots and sets creator null, while frozen results remain authoritative.
+
+## Workflows
+
+```mermaid
+stateDiagram-v2
+    [*] --> open
+    open --> closed: Deadline or authorized close
+    open --> cancelled: Authorized cancel before deadline
+    closed --> [*]
+    cancelled --> [*]
+```
+
+Poll, options, chat message and event commit together. A failed insertion rolls back all of them. Changes emit invalidations; authorized clients refresh rather than trust socket delivery as durable state.
+
+## Algorithms and Business Rules
 
 - Any current active Trip member can publish a poll in that Trip's Conversation.
   Public Trip visibility, friendships and Social follows grant no Poll access.
@@ -35,7 +75,18 @@ is idempotent and does not publish application polls.
   even if the worker is delayed. Manual close after the deadline uses reason
   `deadline`. Text polls remain usable after Trip activation as chat does.
 
-## API
+
+## API Reference
+
+| Method | Path | Access | Operation |
+|---|---|---|---|
+| GET | `/v1/conversations/{conversationId}/polls` | Active Trip member | List a conversation's polls |
+| POST | `/v1/conversations/{conversationId}/polls` | Active Trip member | Create a text poll in a trip conversation |
+| GET | `/v1/polls/{pollId}` | Active Trip member | Read a poll as a current active trip member |
+| POST | `/v1/polls/{pollId}/cancel` | Active Trip member; creator/leader/admin | Cancel a poll as its creator or a trip leader/admin |
+| POST | `/v1/polls/{pollId}/close` | Active Trip member; creator/leader/admin | Close a poll as its creator or a trip leader/admin |
+| PUT | `/v1/polls/{pollId}/vote` | Active Trip member | Cast or replace a poll vote before its deadline |
+| DELETE | `/v1/polls/{pollId}/vote` | Active Trip member | Withdraw the caller's vote before the deadline |
 
 All routes use `/v1`, Bearer authentication, `share.ErrorResponse` and
 `Cache-Control: private, no-store`. Writes use the existing per-user limiter.
@@ -59,7 +110,7 @@ Example creation (choose a timestamp still in the future):
 ```json
 {
   "clientMessageId": "7bf62e32-197d-4dd4-a9fa-a73f738435e1",
-  "question": "Mấy giờ mình xuất phát?",
+  "question": "What time should we leave?",
   "endsAt": "2030-01-01T18:00:00+07:00",
   "options": [
     { "kind": "text", "label": "07:00" },
@@ -73,7 +124,8 @@ management 403, terminal/deadline/idempotency conflict 409, oversized JSON 413,
 and temporary infrastructure errors 503. Foreign option IDs return 400 and are
 also blocked by the composite database FK.
 
-## Conversation integration and automatic closure
+
+## Integration
 
 `service/PollTransaction.go` defines Poll's consumer capabilities. Its
 `integration/ConversationAdapter` consumes `conversation/access/PollContext`;
@@ -96,13 +148,26 @@ delivery handles them; clients refresh via HTTP, without new socket types or
 database reads inside room callbacks.
 
 The API process runs the deadline worker immediately and every five seconds,
-independently of sockets or the chat/tracking outbox flag. Multiple workers may
+independently of sockets; the current server starts it unconditionally. Multiple workers may
 see the same due row; locked/idempotent closure publishes a single final event.
 Failed work remains `open` and is retried. A delayed read may show `status:open`,
 `isExpired:true`, `canVote:false` until closure. Eligibility is frozen against the
 active roster when the closing transaction acquires its lock.
 
-## Verification and local client
+
+## Consistency and Reliability
+
+Closed snapshots, single-ballot identity, database-time checks and locked transitions define the consistency boundary. Socket delivery remains at-least-once handoff and may miss offline clients; replay is owned by [Outbox](../../docs/architecture/outbox.md). History/card projection does not share one transaction with the initial Message history read.
+
+## Configuration
+
+The deadline worker's five-second period, 100-row batch and 20-second sweep timeout are constants. PostgreSQL is authoritative; no Redis vote count or room timer determines eligibility.
+
+## Limitations
+
+No destination/mixed options, location links, anonymous mode, voter list, option editing, reopening, quorum or route adoption. Cancelled Polls have no frozen winning result. A delayed worker may leave OPEN/expired rows temporarily; `canVote` is false after the deadline.
+
+## References
 
 `go test ./module/poll/... ./module/conversation/... ./module/chatting/...`
 runs stub/HTTP validation checks. Set `ROAD2D_TEST_POSTGRES_DSN` to run isolated
@@ -115,3 +180,5 @@ The local `docs/prompt/r2-upload.html` playground also includes a Poll panel:
 load Conversations, choose a Trip's Conversation, create a text Poll with a local
 deadline, vote/change/withdraw, and close/cancel/read results. Run
 `node docs/prompt/social-test-server.mjs`; no additional browser dependencies.
+
+[Service](service/PollService.go), [schema](model/Poll.go), [vote constraints](../share/configuration/version/V16_AddTextPolls.go), [read projections](repository/PollReads.go), [deadline worker](worker/DeadlineWorker.go), [PostgreSQL tests](repository/PollPostgres_test.go).
