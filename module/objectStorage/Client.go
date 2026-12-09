@@ -22,7 +22,7 @@ const (
 	downloadLifetime = time.Hour
 )
 
-// Client stores all media in one private R2 bucket. Namespaces become key prefixes.
+// Client stores all asset in one private R2 bucket. Namespaces become key prefixes.
 type Client struct {
 	s3        *s3.Client
 	bucket    string
@@ -116,7 +116,9 @@ func (c *Client) SignUpload(ctx context.Context, namespace, objectPath string, o
 	}
 	return SignedUpload{URL: signed.URL, Path: strings.Trim(objectPath, "/"), Method: http.MethodPut, Headers: headers, ExpiresAt: time.Now().UTC().Add(uploadLifetime)}, nil
 }
-
+func (c *Client) ValidateSignedUpload(sign SignOptions) error {
+	return c.policy.Validate(sign.ContentType, sign.SizeBytes)
+}
 func (c *Client) DownloadURL(ctx context.Context, namespace, objectPath string) (string, error) {
 	key, err := c.objectKey(namespace, objectPath)
 	if err != nil {

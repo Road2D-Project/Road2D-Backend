@@ -1,0 +1,24 @@
+package common
+
+import (
+	"Road-To-Destination-BE/utils/enum"
+	"github.com/google/uuid"
+)
+
+type UserProfile struct {
+	ID       uuid.UUID `json:"id"`
+	Username string    `json:"username"`
+}
+type TripAttachment struct {
+	Type      string           `json:"type"`
+	Available bool             `json:"available"`
+	ID        *uuid.UUID       `json:"id,omitempty"`
+	Name      string           `json:"name,omitempty"`
+	Status    *enum.TripStatus `json:"status,omitempty" swaggertype:"string"`
+}
+type CatalogLocation struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	Lat  float64   `json:"lat"`
+	Lng  float64   `json:"lng"`
+}

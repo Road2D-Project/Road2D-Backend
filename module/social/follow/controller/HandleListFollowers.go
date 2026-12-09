@@ -1,0 +1,42 @@
+package controller
+
+import (
+	"Road-To-Destination-BE/module/social/internal/httpx"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+// HandleListFollowers List a user's followers.
+// @Summary List a user's followers
+// @Tags social-follow
+// @Produce json
+// @Security BearerAuth
+// @Param userId path string true "User UUID" format(uuid)
+// @Param cursor query string false "Opaque, viewer- and query-scoped cursor"
+// @Param limit query int false "Page size (1-50)" default(20)
+// @Success 200 {object} response.FollowListResponse
+// @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
+// @Router /users/{userId}/followers [get]
+func (ctrl *FollowController) HandleListFollowers() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		actor, ok := httpx.RequireCurrentUserID(c)
+		if !ok {
+			return
+		}
+		target, ok := httpx.ParsePathUUID(c, "userId")
+		if !ok {
+			return
+		}
+		page, ok := httpx.ParsePaginationQuery(c)
+		if !ok {
+			return
+		}
+		out, err := ctrl.service.List(c.Request.Context(), actor, target, true, page)
+		if err != nil {
+			httpx.RespondWithError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, out)
+	}
+}

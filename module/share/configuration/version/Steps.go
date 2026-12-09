@@ -39,6 +39,8 @@ func ApplyAfterModels(db *gorm.DB) error {
 	return applySteps(db, []Step{
 		{Name: "V12_AddChatFoundation", Run: V12_AddChatFoundation},
 		{Name: "V13_AddOutboxLifecycle", Run: V13_AddOutboxLifecycle},
+		{Name: "V14_AddSocialFoundation", Run: V14_AddSocialFoundation},
+		{Name: "V15_AddPostAssets", Run: V15_AddPostAssets},
 	})
 }
 

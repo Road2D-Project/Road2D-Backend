@@ -10,6 +10,10 @@ Consumer maps optimize a single rider on one line. Live-location apps only show 
 /v1
 ├── /auth/user/*     public — accounts (JWT, mail reset)
 ├── /goong/*         playground — Goong maps (X-Playground-Key)
+├── /posts/*         JWT — posts, comments, likes, private bookmarks
+├── /feed            JWT — chronological home/explore feed
+├── /me/bookmarks    JWT — own currently visible saved posts
+├── /users/:id/*     JWT — following and follower lists
 └── /serp-api/*      scratch Google Maps via SerpApi
 ```
 
@@ -23,6 +27,7 @@ Travel (one trip's snapshot of a leg; frozen rows are history)
 ```
 
 - **authentication** — register, login, refresh, profile, forget / reset password
+- **social** — text/trip/media posts, one-level comments/replies with media, likes, private bookmarks, directed follows, and chronological feeds. Post and Comment assets inherit parent visibility and use shared Asset cleanup. See [Social API and contracts](module/social/README.md).
 - **maps** — Goong v2 playground: autocomplete, place detail, geocode, directions, trip TSP
 - **realtime / tracking** — WebSocket rooms, GPS tracking, checkpoint recovery, and Redis Streams redirect workers. See [realtime](docs/realtime.md), [off-route rules](docs/tracking-deviation.md), and [stream operations](docs/tracking-streams.md).
 - **trip** — trip CRUD, membership, and invite links. Membership: [docs/trip-members.md](docs/trip-members.md). Planning and routing: [docs/trip-route.md](docs/trip-route.md)
@@ -121,22 +126,23 @@ A new seed entity is a file under `cmd/cli/seed/`, registered from `NewSeederCom
 
 ## Migrations
 
-`go run . migrate` calls `configuration.AutoMigrate`. That function does two things, in order:
+`go run . migrate` calls `configuration.AutoMigrate`. That function runs three stages, in order:
 
 1. `version.Apply` runs every step in [module/share/configuration/version](module/share/configuration/version/Steps.go), oldest first.
 2. GORM `AutoMigrate` creates missing tables and adds missing columns and indexes from the model structs.
+3. `version.ApplyAfterModels` applies repairs that require the new tables. V12 adds chat constraints/backfills, V13 adds outbox lifecycle indexes, V14 adds Social query indexes and the same-post comment-parent FK, and V15 adds Asset cleanup indexes/backfill. Social models include `post_assets` and `comment_assets`; Feed remains query-only.
 
 There is no `schema_migrations` table. Each step runs on every migrate, including a database that is already current. A fresh database usually has no table yet, so the step returns immediately and `AutoMigrate` builds the column from the model.
 
-GORM will not drop a column, change a column type, narrow a unique index, or clear `NOT NULL`. Those edits are a version step, and the step runs before `AutoMigrate`. When a new column must be `NOT NULL`, backfill existing rows in that step first (`V4_AddTripPolicyColumns` does this).
+Explicit repairs handle changes that model alignment alone cannot safely express, such as narrowing an index or adding a composite FK. Data backfills needed before `NOT NULL` belong in the pre-model stage (`V4_AddTripPolicyColumns` does this); constraints/indexes that depend on newly created tables belong in the post-model stage.
 
 Rules for a new step:
 
-- Add the next number. The shipped steps are `V1` through `V8`. Do not edit a step that has already run on a shared database; add `V9_...` instead.
+- Add the next number after the current V1–V14 history. Do not edit a step that has already run on a shared database.
 - Name the file and the function the same: `V<n>_<WhatItDoes>.go` and `func V<n>_<WhatItDoes>(db *gorm.DB) error`.
-- Register it at the end of `Steps` in `Steps.go`. Order is the number, not the file list on disk.
-- Make the SQL safe to run twice. Missing table, missing column, or the new shape already present means return nil.
-- Put the desired end state on the GORM model as well. The version step only repairs databases that already exist. `AutoMigrate` creates that shape on a new database.
+- Register it in `Steps` or `ApplyAfterModels` in `Steps.go`, according to its dependency on model DDL. Order is the number within the appropriate stage, not the file list on disk.
+- Make the SQL safe to run twice. A pre-model repair may skip a table that does not exist yet; a post-model constraint must validate the created tables and report invalid existing data rather than silently discarding it.
+- Express ordinary columns, relations, and checks on the GORM model. Use explicit post-model DDL for constraints/indexes that tags cannot fully describe; that DDL must also run on a fresh database.
 
 ## Run locally
 

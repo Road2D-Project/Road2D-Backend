@@ -16,6 +16,9 @@ import (
 	"time"
 
 	"Road-To-Destination-BE/middleware"
+	assetController "Road-To-Destination-BE/module/asset/controller"
+	assetRepository "Road-To-Destination-BE/module/asset/repository"
+	assetWorker "Road-To-Destination-BE/module/asset/worker"
 	authenController "Road-To-Destination-BE/module/authentication/controller"
 	authenRepo "Road-To-Destination-BE/module/authentication/repository"
 	authenService "Road-To-Destination-BE/module/authentication/service"
@@ -34,6 +37,7 @@ import (
 	"Road-To-Destination-BE/module/share"
 	"Road-To-Destination-BE/module/share/configuration"
 	"Road-To-Destination-BE/module/share/outbox"
+	"Road-To-Destination-BE/module/social"
 	tripController "Road-To-Destination-BE/module/trip/controller"
 	"Road-To-Destination-BE/utils/customValidator"
 
@@ -176,7 +180,17 @@ func Run() error {
 		}
 	}()
 	mediaStorage := objectStorage.NewClient()
+	assetCleanup := assetWorker.NewCleanupWorker(assetRepository.NewAssetRepository(dbConfig.GetDatabase()), mediaStorage)
+	// Asset cleanup runs independently of the chat/tracking outbox flag.
+	assetCleanupDone := make(chan struct{})
+	go func() { defer close(assetCleanupDone); assetCleanup.Run(workerCtx) }()
+	defer func() { stopWorkers(); <-assetCleanupDone }()
+	socialModule, err := social.NewSocialModule(dbConfig.GetDatabase(), authMw, []byte(os.Getenv("SECRET_JWT")), bucketLimiter, mediaStorage)
+	if err != nil {
+		return err
+	}
 	routerRegistrars := []share.RouterRegistrar{
+		socialModule,
 		chattingCtrl,
 		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter),
 		authenController.NewAuthenticationController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
@@ -184,6 +198,7 @@ func Run() error {
 		groupController.NewGroupController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw),
 		tripController.NewTripController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw, responseCacheMw, goongClient, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
 		realtimeController.NewLobbyController(authMw, hub, activeTripMemberAuthorizer{db: dbConfig.GetDatabase()}),
+		assetController.NewAssetMediaController(mediaStorage, authMw, dbConfig.GetDatabase()).WithAttachmentReads(social.NewAssetReadAuthorizer(dbConfig.GetDatabase())),
 	}
 	for _, r := range routerRegistrars {
 		r.RegisterRoutes(v1)
