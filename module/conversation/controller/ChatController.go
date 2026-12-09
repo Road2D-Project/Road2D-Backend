@@ -34,6 +34,11 @@ type ChatController struct {
 
 type MessageSendLimiter interface{ RequireLimiter() gin.HandlerFunc }
 
+func (ctrl *ChatController) WithPollCards(reader service.PollCardReader) *ChatController {
+	ctrl.reads.WithPollCards(reader)
+	return ctrl
+}
+
 func NewChatController(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sendLimiter MessageSendLimiter) *ChatController {
 	reads := repository.NewConversationRepository(db)
 	mutations := repository.NewMutationRepository(db)

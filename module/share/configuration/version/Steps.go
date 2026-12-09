@@ -41,6 +41,7 @@ func ApplyAfterModels(db *gorm.DB) error {
 		{Name: "V13_AddOutboxLifecycle", Run: V13_AddOutboxLifecycle},
 		{Name: "V14_AddSocialFoundation", Run: V14_AddSocialFoundation},
 		{Name: "V15_AddPostAssets", Run: V15_AddPostAssets},
+		{Name: "V16_AddTextPolls", Run: V16_AddTextPolls},
 	})
 }
 

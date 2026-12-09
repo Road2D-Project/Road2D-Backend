@@ -6,6 +6,7 @@ import (
 	conversationModel "Road-To-Destination-BE/module/conversation/model"
 	friendModel "Road-To-Destination-BE/module/friend/model"
 	groupModel "Road-To-Destination-BE/module/group/model"
+	pollModel "Road-To-Destination-BE/module/poll/model"
 	"Road-To-Destination-BE/module/share/configuration/version"
 	"Road-To-Destination-BE/module/share/outbox"
 	bookmarkModel "Road-To-Destination-BE/module/social/bookmark/model"
@@ -54,6 +55,9 @@ func AutoMigrate(db *gorm.DB) error {
 		&assetModel.MediaAsset{},
 		&postModel.PostAsset{},
 		&commentModel.CommentAsset{},
+		&pollModel.Poll{},
+		&pollModel.PollOption{},
+		&pollModel.PollVote{},
 	); err != nil {
 		return err
 	}

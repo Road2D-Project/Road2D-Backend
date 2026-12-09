@@ -53,7 +53,7 @@ func (r *ConversationRepository) ListEvents(ctx context.Context, actor, id uuid.
 		err := tx.Where("conversation_id = ? AND event_seq > ? AND event_seq <= ?", id, query.AfterEventSeq, out.LatestEventSeq).
 			Where("created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days'").
 			Where("recipient_user_id IS NULL OR recipient_user_id = ?", actor).
-			Where("type IN ?", []string{model.EventMessageCreated, model.EventMessageUpdated, model.EventMessageDeleted, model.EventReadUpdated, model.EventPreferencesUpdated}).
+			Where("type IN ?", []string{model.EventMessageCreated, model.EventMessageUpdated, model.EventMessageDeleted, model.EventReadUpdated, model.EventPreferencesUpdated, model.EventPollUpdated, model.EventPollClosed, model.EventPollCancelled}).
 			Order("event_seq ASC").Limit(query.Limit + 1).Find(&rows).Error
 		if err != nil {
 			return err

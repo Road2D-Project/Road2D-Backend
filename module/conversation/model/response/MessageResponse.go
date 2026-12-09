@@ -9,6 +9,7 @@ import (
 
 // MessageResponse excludes retry hashes, client operation IDs, and GORM relations.
 type MessageResponse struct {
+	Poll             *PollCard        `json:"poll,omitempty"`
 	ID               uuid.UUID        `json:"id"`
 	ConversationID   uuid.UUID        `json:"conversationId"`
 	SenderID         *uuid.UUID       `json:"senderId,omitempty"`

@@ -63,7 +63,7 @@ func (d *Delivery) deliver(ctx context.Context, event outbox.Event) error {
 	}
 	switch event.Type {
 	case conversation.EventMessageCreated, conversation.EventMessageUpdated, conversation.EventMessageDeleted,
-		conversation.EventReadUpdated, conversation.EventPreferencesUpdated, outbox.RosterChanged:
+		conversation.EventReadUpdated, conversation.EventPreferencesUpdated, conversation.EventPollUpdated, conversation.EventPollClosed, conversation.EventPollCancelled, outbox.RosterChanged:
 	default:
 		return outbox.ErrUnavailable
 	}
