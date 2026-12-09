@@ -306,7 +306,6 @@
                     },
                     {
                         "type": "integer",
-                        "format": "int64",
                         "description": "Exact file size in bytes",
                         "name": "sizeBytes",
                         "in": "query",
@@ -6949,7 +6948,6 @@
                     },
                     {
                         "type": "integer",
-                        "format": "int64",
                         "description": "Exact file size in bytes",
                         "name": "sizeBytes",
                         "in": "query",

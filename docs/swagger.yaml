@@ -2339,7 +2339,6 @@ paths:
         required: true
         type: string
       - description: Exact file size in bytes
-        format: int64
         in: query
         name: sizeBytes
         required: true
@@ -6675,7 +6674,6 @@ paths:
         required: true
         type: string
       - description: Exact file size in bytes
-        format: int64
         in: query
         name: sizeBytes
         required: true
