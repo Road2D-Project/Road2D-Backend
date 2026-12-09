@@ -25,6 +25,7 @@ import (
 	"Road-To-Destination-BE/module/chatting"
 	chattingController "Road-To-Destination-BE/module/chatting/controller"
 	conversationController "Road-To-Destination-BE/module/conversation/controller"
+	conversationIntegration "Road-To-Destination-BE/module/conversation/integration"
 	conversationRepository "Road-To-Destination-BE/module/conversation/repository"
 	conversationService "Road-To-Destination-BE/module/conversation/service"
 	friendController "Road-To-Destination-BE/module/friend/controller"
@@ -32,6 +33,7 @@ import (
 	mapsClient "Road-To-Destination-BE/module/maps/client"
 	mapsController "Road-To-Destination-BE/module/maps/controller"
 	"Road-To-Destination-BE/module/objectStorage"
+	"Road-To-Destination-BE/module/poll"
 	"Road-To-Destination-BE/module/realtime"
 	realtimeController "Road-To-Destination-BE/module/realtime/controller"
 	"Road-To-Destination-BE/module/share"
@@ -140,6 +142,8 @@ func Run() error {
 		return err
 	}
 	conversationRecords := conversationRepository.NewConversationRepository(dbConfig.GetDatabase())
+	pollModule := poll.NewPollModule(dbConfig.GetDatabase(), authMw, bucketLimiter)
+	pollCards := conversationIntegration.NewPollCardAdapter(pollModule)
 	conversationReads := conversationService.NewConversationService(conversationRecords)
 	chatAccess := chatting.NewAccessLifecycle(chatRooms, conversationRecords)
 	chattingCtrl, err := chattingController.NewChattingController(authMw,
@@ -185,14 +189,18 @@ func Run() error {
 	assetCleanupDone := make(chan struct{})
 	go func() { defer close(assetCleanupDone); assetCleanup.Run(workerCtx) }()
 	defer func() { stopWorkers(); <-assetCleanupDone }()
+	pollDeadlineDone := make(chan struct{})
+	go func() { defer close(pollDeadlineDone); pollModule.RunDeadlines(workerCtx) }()
+	defer func() { stopWorkers(); <-pollDeadlineDone }()
 	socialModule, err := social.NewSocialModule(dbConfig.GetDatabase(), authMw, []byte(os.Getenv("SECRET_JWT")), bucketLimiter, mediaStorage)
 	if err != nil {
 		return err
 	}
 	routerRegistrars := []share.RouterRegistrar{
+		pollModule,
 		socialModule,
 		chattingCtrl,
-		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter),
+		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithPollCards(pollCards),
 		authenController.NewAuthenticationController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
 		friendController.NewFriendController(dbConfig.GetDatabase(), authMw),
 		groupController.NewGroupController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw),

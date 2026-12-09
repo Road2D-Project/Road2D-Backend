@@ -10,6 +10,7 @@ import (
 	"Road-To-Destination-BE/module/conversation/model/request"
 	"Road-To-Destination-BE/module/conversation/model/response"
 	"Road-To-Destination-BE/module/conversation/repository"
+
 	"github.com/google/uuid"
 )
 
@@ -19,7 +20,10 @@ type ConversationReader interface {
 	ListMessages(context.Context, uuid.UUID, uuid.UUID, request.ListMessagesRequest) ([]model.Message, error)
 }
 
-type ConversationService struct{ reads ConversationReader }
+type ConversationService struct {
+	reads     ConversationReader
+	pollCards PollCardReader
+}
 
 func NewConversationService(reads ConversationReader) *ConversationService {
 	return &ConversationService{reads: reads}
@@ -96,6 +100,23 @@ func (s *ConversationService) ListMessages(ctx context.Context, actor, id uuid.U
 	}
 	for _, row := range rows {
 		out.Messages = append(out.Messages, messageResponse(row))
+	}
+	if s.pollCards != nil {
+		var ids []uuid.UUID
+		for _, row := range rows {
+			if row.Kind.String() == "poll" && row.DeletedAt == nil {
+				ids = append(ids, row.ID)
+			}
+		}
+		cards, err := s.pollCards.ReadPollCards(ctx, actor, id, ids)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out.Messages {
+			if card, ok := cards[out.Messages[i].ID]; ok {
+				out.Messages[i].Poll = &card
+			}
+		}
 	}
 	return out, nil
 }

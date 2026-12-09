@@ -27,6 +27,7 @@ Travel (one trip's snapshot of a leg; frozen rows are history)
 ```
 
 - **authentication** — register, login, refresh, profile, forget / reset password
+- **poll** — text-only single-choice polls in Trip chat, change/withdraw vote, deadlines, frozen results and chat invalidation events. See [Poll API and lifecycle](module/poll/README.md). Destination/location choices remain deferred.
 - **social** — text/trip/media posts, one-level comments/replies with media, likes, private bookmarks, directed follows, and chronological feeds. Post and Comment assets inherit parent visibility and use shared Asset cleanup. See [Social API and contracts](module/social/README.md).
 - **maps** — Goong v2 playground: autocomplete, place detail, geocode, directions, trip TSP
 - **realtime / tracking** — WebSocket rooms, GPS tracking, checkpoint recovery, and Redis Streams redirect workers. See [realtime](docs/realtime.md), [off-route rules](docs/tracking-deviation.md), and [stream operations](docs/tracking-streams.md).
@@ -104,7 +105,7 @@ internal/
     └── args.go              # stitch decimals PowerShell splits apart
 ```
 
-**server** listens on `HTTP_ADDR` (default `:8080`). `PORT` is accepted the same way when `HTTP_ADDR` is empty. Without `DB_HOST`, `DB_USER`, `DB_NAME`, and `DB_PORT` the process still serves, and auth has no database. Redis is the cache and password-reset store. `GET /health` pings Postgres and Redis and returns 200 only when both answer. OpenAPI UI is `/docs/public`. Swagger comments are on `cmd/server/main.go` (`go generate` in the root `main.go`).
+**server** listens on `HTTP_ADDR` (default `:8080`). `PORT` is accepted the same way when `HTTP_ADDR` is empty. Without `DB_HOST`, `DB_USER`, `DB_NAME`, and `DB_PORT` the process still serves, and auth has no database. Redis is the cache and password-reset store. `GET /health` pings Postgres and Redis and returns 200 only when both answer. OpenAPI UI is `/docs/public`. Swagger comments are on `cmd/server/main.go`. Run `go generate .` from the repository root to regenerate Go, JSON and YAML docs using Swag v1.8.12, matching `go.mod`; a newer globally installed `swag` can emit fields unsupported by the pinned runtime.
 
 **migrate** connects to Postgres and runs `AutoMigrate`. It does not start HTTP or call Goong. Schema rules are in [Migrations](#migrations).
 
