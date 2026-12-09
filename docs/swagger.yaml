@@ -815,6 +815,30 @@ definitions:
       visibility:
         type: boolean
     type: object
+  request.UploadRequest:
+    properties:
+      access_support:
+        enum:
+        - comment
+        - post
+        - message
+        type: string
+      assetName:
+        type: string
+      contentType:
+        type: string
+      orderInStorage:
+        type: integer
+      referenceId:
+        type: string
+      sizeBytes:
+        type: integer
+    required:
+    - access_support
+    - assetName
+    - contentType
+    - sizeBytes
+    type: object
   response.AddressComponent:
     properties:
       long_name:
@@ -839,6 +863,23 @@ definitions:
         type: integer
       province:
         type: integer
+    type: object
+  response.AssetResponse:
+    properties:
+      assetId:
+        type: string
+      assetName:
+        type: string
+      contentType:
+        type: string
+      createdTime:
+        type: string
+      sizeBytes:
+        type: integer
+      status:
+        type: string
+      url:
+        type: string
     type: object
   response.AutocompleteResponse:
     properties:
@@ -1816,6 +1857,23 @@ definitions:
       username:
         type: string
     type: object
+  response.UploadResponse:
+    properties:
+      assetId:
+        type: string
+      expiresAt:
+        type: string
+      headers:
+        additionalProperties:
+          type: string
+        type: object
+      method:
+        type: string
+      path:
+        type: string
+      url:
+        type: string
+    type: object
   share.ErrorResponse:
     properties:
       errors:
@@ -1837,6 +1895,181 @@ info:
   title: Road2D
   version: "1.0"
 paths:
+  /assets/{assetsId}:
+    delete:
+      parameters:
+      - description: Asset UUID
+        format: uuid
+        in: path
+        name: assetsId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Deleted or already deleted
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete an owned unreferenced asset by ID
+      tags:
+      - asset
+    get:
+      parameters:
+      - description: Asset UUID
+        format: uuid
+        in: path
+        name: assetsId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.AssetResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get an owned asset by ID
+      tags:
+      - asset
+  /assets/{assetsId}/confirm:
+    post:
+      parameters:
+      - description: Asset UUID
+        format: uuid
+        in: path
+        name: assetsId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Confirmed asset UUID
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm an owned asset upload
+      tags:
+      - asset
+  /assets/upload:
+    post:
+      parameters:
+      - description: upload request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UploadRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.UploadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Handle upload asset request
+      tags:
+      - asset
   /auth/user/{id}:
     get:
       description: Return a user by UUID. Password hash is never included.
@@ -4255,7 +4488,7 @@ paths:
       consumes:
       - application/json
       description: Text and optional Trip/catalog links. Nonempty assetIds returns
-        503 until shared media integration is available. Identical clientOperationId
+        503 until shared asset integration is available. Identical clientOperationId
         retries return 200 with replayed=true; changed payload returns 409.
       parameters:
       - description: Post and client operation UUID
@@ -4420,7 +4653,7 @@ paths:
       - application/json
       description: Omitted fields are preserved. Null clears tripId/locationId only.
         Text, audience and assetIds cannot be null. Nonempty assetIds returns 503
-        until shared media integration is available.
+        until shared asset integration is available.
       parameters:
       - description: Post UUID
         format: uuid

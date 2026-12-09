@@ -1,6 +1,7 @@
 package configuration
 
 import (
+	assetModel "Road-To-Destination-BE/module/asset/model"
 	authModel "Road-To-Destination-BE/module/authentication/model"
 	conversationModel "Road-To-Destination-BE/module/conversation/model"
 	friendModel "Road-To-Destination-BE/module/friend/model"
@@ -50,6 +51,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&reactionModel.PostReaction{},
 		&bookmarkModel.PostBookmark{},
 		&followModel.UserFollow{},
+		&assetModel.MediaAsset{},
 	); err != nil {
 		return err
 	}

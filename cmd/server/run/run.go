@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"Road-To-Destination-BE/middleware"
+	assetController "Road-To-Destination-BE/module/asset/controller"
 	authenController "Road-To-Destination-BE/module/authentication/controller"
 	authenRepo "Road-To-Destination-BE/module/authentication/repository"
 	authenService "Road-To-Destination-BE/module/authentication/service"
@@ -177,6 +178,7 @@ func Run() error {
 	}()
 	mediaStorage := objectStorage.NewClient()
 	routerRegistrars := []share.RouterRegistrar{
+		assetController.NewAssetMediaController(mediaStorage, authMw, dbConfig.GetDatabase()),
 		chattingCtrl,
 		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter),
 		authenController.NewAuthenticationController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
