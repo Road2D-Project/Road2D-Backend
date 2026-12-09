@@ -27,7 +27,7 @@ injection container or an independently deployed service per module.
 | Chat setup | Conversation repository, summary service, Chatting hubs and `AccessLifecycle` | Current access/summary reads and live socket coordination |
 | Poll setup | `poll.NewPollModule` plus `conversation/integration.NewPollCardAdapter(pollModule)` | Poll builds its local transaction adapters/service/worker; Chat REST receives the card reader |
 | Outbox setup | `outbox.NewRepository` → `chatting.NewDelivery(chatAccess, conversationReads)` → dispatcher | Dispatcher consumes the handler; repository also runs retention |
-| Storage/Asset setup | One storage client plus Asset repository → cleanup worker | Same client is passed to feature constructors; Asset GET receives Social's authorizer |
+| Storage/Asset setup | Shared storage client, Asset repository, media inspector → processing and cleanup workers | Asset GET receives composite Social/Conversation authorizers; Message uploads check current membership |
 | Social setup | `social.NewSocialModule` receives DB, auth, JWT secret, limiter and storage signer | Module creates transaction-bound Trip/Asset factories and six submodule controllers |
 | Lifecycle injection | Authentication and Trip controllers receive `WithAccessLifecycle(chatAccess)` | Access-changing operations coordinate with local Chatting eviction |
 | Route registration | `share.RouterRegistrar` instances register under `/v1` | Server owns mounting; constructors retain local wiring responsibility |
@@ -50,10 +50,10 @@ flowchart TD
     DB --> Outbox[Outbox repository]
     Outbox --> Dispatcher[Outbox dispatcher]
     Delivery --> Dispatcher
-    Storage --> Asset[Asset cleanup worker]
+    Storage --> Asset[Asset cleanup and processing workers]
     DB --> Asset
     Run --> Social[Social module assembly]
-    Run --> Authorizer[Social AssetReadAuthorizer]
+    Run --> Authorizer[Social and Conversation Asset authorizers]
     Authorizer --> AssetHTTP[Asset HTTP controller]
     Storage --> AssetHTTP
 ```
@@ -69,7 +69,7 @@ ownership and transaction-bound factories, use the
 The dispatcher has a dedicated `dispatchCtx` and completion channel. Checkpoint
 writer, redirect publisher, redirect results consumer and outbox retention share
 `workerCtx` and a `sync.WaitGroup`. Asset cleanup and Poll deadlines also receive
-`workerCtx`, but use separate completion channels and deferred waits.
+`workerCtx`, but use separate completion channels and deferred waits. Asset processing also has its own completion channel and deferred cancellation/wait.
 
 On the normal serving path, signal cancellation initiates bounded HTTP shutdown.
 When `Run` returns, deferred functions execute in reverse registration order:
@@ -92,6 +92,7 @@ Poll or outbox runners.
 | Outbox dispatcher | server | Ready rows; 250 ms idle poll | Claim, handoff, complete/retry | PostgreSQL and Chatting |
 | Outbox retention | server | Every minute | Prune dispatched rows older than seven days; advance replay floor | PostgreSQL |
 | Asset cleanup | server | Startup and every minute | Expire unclaimed uploads; delete eligible objects | PostgreSQL and R2 |
+| Asset processing | server | Startup and every two seconds | Lease, copy to unique final key, inspect and adopt READY or reject/retry | PostgreSQL, R2, local temp space, ffprobe for audio/video |
 | Poll deadlines | server | Startup and every five seconds | Freeze eligible results for due OPEN Polls | PostgreSQL |
 | Checkpoint writer | server | One-second flush ticker | Persist queued checkpoint work | PostgreSQL |
 | Redirect publisher/results consumer | server | Tracking work/results streams | Bridge owner-specific redirect work and completion | Redis and PostgreSQL |
@@ -104,6 +105,8 @@ Checkpoint production in Tracking defaults to five seconds through `TRACKING_CHE
 Outbox claims one event with a 30-second fenced lease; work and acknowledgement have separate five-/two-second bounds. Retry backoff caps at 256 seconds without automatic maximum-attempt discard. See [outbox](../architecture/outbox.md) for exact queries, head-of-line ordering and retention. `dispatched_at` means server-side handoff, not client receipt.
 
 Asset cleanup sweeps at most 100 rows under a 45-second context; storage failures reschedule after five minutes. Inspect `status`, `cleanup_after`, `claimed_at`, path presence and upload expiry. It waits for PUT expiry plus an hour and preserves ambiguous legacy rows. Poll sweeps up to 100 due rows under a 20-second context; failed OPEN rows remain retryable. `isExpired:true` with OPEN status indicates a pending closure, not permission to vote late.
+
+Asset processing leases one row per sweep for three minutes, under a 90-second work context. It records a unique final key before copying and inspects that copy. Adoption is fenced by status/token/DB-time expiry. Missing ffprobe or temporary storage/disk errors retry after five minutes; invalid bytes become REJECTED. Audio/video probe work is bounded to 25 seconds. Install ffprobe locally (or set `FFPROBE_PATH`); Docker includes FFmpeg. Ensure writable temporary disk space. The cleanup worker also sweeps up to 100 orphan attempts and 100 staging copies; kept final attempts are excluded. See [Asset](../../module/asset/README.md) for exact states, limits and V18 legacy reinspection.
 
 ```sql
 SELECT type, count(*) FROM outbox_events

@@ -50,7 +50,7 @@ func (a *ContentAssets) claimAssets(ctx context.Context, actor uuid.UUID, conver
 		if row.UploaderId == nil || *row.UploaderId != actor {
 			return service.ErrAssetNotFound
 		}
-		if row.Status != enum.CONFIRMED || row.ClaimedAt != nil || row.ReferenceId != nil || row.ObjectPath == "" {
+		if row.Status != enum.READY || row.ClaimedAt != nil || row.ReferenceId != nil || row.ObjectPath == "" {
 			return service.ErrAssetConflict
 		}
 		if (conversation == nil && row.ReservedConversationID != nil) || (conversation != nil && (row.ReservedConversationID == nil || *conversation != *row.ReservedConversationID)) {
@@ -71,7 +71,7 @@ func (a *ContentAssets) RetireAssets(ctx context.Context, ids []uuid.UUID) error
 		return nil
 	}
 	return a.db.WithContext(ctx).Model(&model.MediaAsset{}).
-		Where("id IN ? AND claimed_at IS NOT NULL AND status = ?", ids, enum.CONFIRMED).
+		Where("id IN ? AND claimed_at IS NOT NULL AND status IN ?", ids, []enum.AssetStatus{enum.READY, enum.PROCESSING, enum.REJECTED, enum.CONFIRMED}).
 		Updates(map[string]any{"status": enum.DELETING, "cleanup_after": time.Now().UTC()}).Error
 }
 
@@ -81,7 +81,7 @@ func (a *ContentAssets) ReadAssets(ctx context.Context, ids []uuid.UUID) ([]Asse
 		return result, nil
 	}
 	var rows []model.MediaAsset
-	if err := a.db.WithContext(ctx).Where("id IN ? AND status = ? AND claimed_at IS NOT NULL", ids, enum.CONFIRMED).Find(&rows).Error; err != nil {
+	if err := a.db.WithContext(ctx).Where("id IN ? AND status = ? AND claimed_at IS NOT NULL", ids, enum.READY).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, row := range rows {

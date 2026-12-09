@@ -54,6 +54,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&bookmarkModel.PostBookmark{},
 		&followModel.UserFollow{},
 		&assetModel.MediaAsset{},
+		&assetModel.ProcessingAttempt{},
 		&postModel.PostAsset{},
 		&commentModel.CommentAsset{},
 		&pollModel.Poll{},

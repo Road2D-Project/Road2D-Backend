@@ -22,6 +22,7 @@ import (
 	"gorm.io/gorm"
 	"sync"
 	"testing"
+	"time"
 )
 
 type mediaSigner struct{}
@@ -89,7 +90,9 @@ func newMediaFixture(t *testing.T) *mediaFixture {
 }
 func (f *mediaFixture) asset(t *testing.T, actor, conversation uuid.UUID, kind string) uuid.UUID {
 	t.Helper()
-	row := assetModel.MediaAsset{UploaderId: &actor, ReservedConversationID: &conversation, Status: enum.CONFIRMED, ObjectPath: "MESSAGE/" + uuid.NewString() + ".bin", ContentType: kind, AssetName: "media", SizeBytes: 3}
+	row := assetModel.MediaAsset{UploaderId: &actor, ReservedConversationID: &conversation, Status: enum.READY, ObjectPath: "final/" + uuid.NewString() + ".bin", ContentType: kind, AssetName: "media", SizeBytes: 3}
+	now := time.Now().UTC()
+	row.InspectedAt = &now
 	if err := f.db.Create(&row).Error; err != nil {
 		t.Fatal(err)
 	}

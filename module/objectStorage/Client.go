@@ -16,10 +16,11 @@ import (
 )
 
 const (
-	AvatarNamespace  = "avatar"
-	TripNamespace    = "trip"
-	uploadLifetime   = 15 * time.Minute
-	downloadLifetime = time.Hour
+	AvatarNamespace       = "avatar"
+	TripNamespace         = "trip"
+	uploadLifetime        = 15 * time.Minute
+	downloadLifetime      = time.Hour
+	AssetDownloadLifetime = 5 * time.Minute
 )
 
 // Client stores all asset in one private R2 bucket. Namespaces become key prefixes.
@@ -126,7 +127,12 @@ func (c *Client) DownloadURL(ctx context.Context, namespace, objectPath string) 
 	}
 	signed, err := s3.NewPresignClient(c.s3).PresignGetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(c.bucket), Key: aws.String(key),
-	}, func(o *s3.PresignOptions) { o.Expires = downloadLifetime })
+	}, func(o *s3.PresignOptions) {
+		o.Expires = downloadLifetime
+		if namespace == "asset" {
+			o.Expires = AssetDownloadLifetime
+		}
+	})
 	if err != nil {
 		return "", ErrSignFailed
 	}

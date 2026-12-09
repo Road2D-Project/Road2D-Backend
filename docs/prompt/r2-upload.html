@@ -83,10 +83,23 @@ async function prepare(kind) {
     try {
       if (!entry.signed || (!entry.uploaded && Date.parse(entry.signed.expiresAt) <= Date.now() + 5000)) { entry.status = 'Đang xin URL…'; renderDraft(kind); const signed = await api('/assets/upload', 'POST', { access_support: kind, assetName: entry.file.name, contentType: entry.type, sizeBytes: entry.file.size }); entry.id = uuid(signed.AssetId || signed.assetId, 'Asset ID trả về'); entry.signed = signed; entry.uploaded = false; }
       if (!entry.uploaded) { entry.status = 'Đang PUT lên R2…'; renderDraft(kind); say('Đang upload ' + entry.file.name); await put(entry.signed, entry.file, entry.id); entry.uploaded = true; }
-      entry.status = 'Đang confirm…'; renderDraft(kind); await api('/assets/' + entry.id + '/confirm', 'POST'); entry.confirmed = true; entry.signed = null; entry.status = 'CONFIRMED · sẵn sàng gắn'; renderDraft(kind);
+      if (!entry.processing) { entry.status = 'Đang confirm…'; renderDraft(kind); await api('/assets/' + entry.id + '/confirm', 'POST'); entry.processing = true; }
+      await waitUntilReady(kind, entry); entry.confirmed = true; entry.signed = null; entry.status = 'READY · sẵn sàng gắn'; renderDraft(kind);
     } catch (error) { entry.status = 'Lỗi · bấm lại để retry'; renderDraft(kind); throw error; }
   }
   return drafts[kind].files.map(f => f.id);
+}
+async function waitUntilReady(kind, entry) {
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    const asset = await api('/assets/' + entry.id);
+    if (asset.status === 'READY') return;
+    if (asset.status === 'REJECTED') throw Error('File bị từ chối: ' + (asset.rejectionReason || 'invalid_media') + '. Xóa file khỏi draft và chọn file hợp lệ.');
+    if (asset.status !== 'PROCESSING' && asset.status !== 'PENDING') throw Error('Asset không còn dùng được: ' + asset.status);
+    entry.status = 'PROCESSING · đang kiểm tra file…'; renderDraft(kind);
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+  throw Error('Asset vẫn đang xử lý. Bấm lại để kiểm tra tiếp; không cần upload lại. Audio/video cần ffprobe trên server.');
 }
 function payloadWithOperation(kind, path, body) { const fingerprint = JSON.stringify({ path, body }), d = drafts[kind]; if (d.fingerprint !== fingerprint) { d.operation = operationId(); d.fingerprint = fingerprint; } $(kind + '-operation').textContent = (kind === 'poll' ? 'clientMessageId: ' : 'clientOperationId: ') + d.operation; return { ...body, clientOperationId: d.operation }; }
 function reset(kind, clearText = true) { for (const e of drafts[kind].files) URL.revokeObjectURL(e.preview); drafts[kind] = { files: [] }; $(kind + '-files').value = ''; $(kind + '-operation').textContent = ''; if (clearText) $(kind + '-body').value = ''; renderDraft(kind); }

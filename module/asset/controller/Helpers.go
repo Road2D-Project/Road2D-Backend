@@ -14,6 +14,8 @@ import (
 func mapAssetError(c *gin.Context, err error) {
 	status, message := http.StatusServiceUnavailable, "Asset temporarily unavailable"
 	switch {
+	case errors.Is(err, service.ErrUploadQuota):
+		status, message = http.StatusTooManyRequests, err.Error()
 	case errors.Is(err, service.ErrAssetNotFound):
 		status, message = http.StatusNotFound, err.Error()
 	case errors.Is(err, service.ErrInvalidInput), errors.Is(err, objectStorage.ErrInvalidSize), errors.Is(err, objectStorage.ErrUnsupportedType), errors.Is(err, objectStorage.ErrInvalidObjectPath):

@@ -16,7 +16,7 @@ func (a *AssetRepository) QueueExpiredAssets(ctx context.Context, now time.Time,
 	return a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var rows []model.MediaAsset
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-			Where("claimed_at IS NULL AND reference_id IS NULL AND object_path <> '' AND status IN ? AND created_at < ?", []enum.AssetStatus{enum.PENDING, enum.CONFIRMED}, now.Add(-24*time.Hour)).
+			Where("claimed_at IS NULL AND reference_id IS NULL AND object_path <> '' AND status IN ? AND created_at < ? AND (processing_until IS NULL OR processing_until < ?)", []enum.AssetStatus{enum.PENDING, enum.CONFIRMED, enum.PROCESSING, enum.READY, enum.REJECTED}, now.Add(-24*time.Hour), now).
 			Order("id").Limit(limit).Find(&rows).Error; err != nil {
 			return err
 		}

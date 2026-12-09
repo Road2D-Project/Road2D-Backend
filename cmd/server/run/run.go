@@ -18,6 +18,7 @@ import (
 	"Road-To-Destination-BE/middleware"
 	assetAccess "Road-To-Destination-BE/module/asset/access"
 	assetController "Road-To-Destination-BE/module/asset/controller"
+	assetInspection "Road-To-Destination-BE/module/asset/inspection"
 	assetRepository "Road-To-Destination-BE/module/asset/repository"
 	assetService "Road-To-Destination-BE/module/asset/service"
 	assetWorker "Road-To-Destination-BE/module/asset/worker"
@@ -193,6 +194,10 @@ func Run() error {
 	assetCleanupDone := make(chan struct{})
 	go func() { defer close(assetCleanupDone); assetCleanup.Run(workerCtx) }()
 	defer func() { stopWorkers(); <-assetCleanupDone }()
+	assetProcessing := assetWorker.NewProcessingWorker(assetRepository.NewAssetRepository(dbConfig.GetDatabase()), mediaStorage, assetInspection.NewMediaInspector())
+	assetProcessingDone := make(chan struct{})
+	go func() { defer close(assetProcessingDone); assetProcessing.Run(workerCtx) }()
+	defer func() { stopWorkers(); <-assetProcessingDone }()
 	pollDeadlineDone := make(chan struct{})
 	go func() { defer close(pollDeadlineDone); pollModule.RunDeadlines(workerCtx) }()
 	defer func() { stopWorkers(); <-pollDeadlineDone }()

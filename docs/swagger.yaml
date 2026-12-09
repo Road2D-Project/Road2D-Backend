@@ -488,6 +488,10 @@ definitions:
     type: object
   request.CreateMessageRequest:
     properties:
+      assetIds:
+        items:
+          type: string
+        type: array
       clientMessageId:
         format: uuid
         type: string
@@ -498,7 +502,6 @@ definitions:
         type: string
     required:
     - clientMessageId
-    - text
     type: object
   request.CreatePollRequest:
     properties:
@@ -904,6 +907,9 @@ definitions:
         type: string
       contentType:
         type: string
+      conversationId:
+        format: uuid
+        type: string
       sizeBytes:
         type: integer
     required:
@@ -953,11 +959,15 @@ definitions:
         type: string
       createdTime:
         type: string
+      rejectionReason:
+        type: string
       sizeBytes:
         type: integer
       status:
         type: string
       url:
+        type: string
+      urlExpiresAt:
         type: string
     type: object
   response.AutocompleteResponse:
@@ -1513,6 +1523,21 @@ definitions:
       offset:
         type: integer
     type: object
+  response.MessageAsset:
+    properties:
+      assetId:
+        type: string
+      assetName:
+        type: string
+      contentType:
+        type: string
+      position:
+        type: integer
+      sizeBytes:
+        type: integer
+      url:
+        type: string
+    type: object
   response.MessageListResponse:
     properties:
       hasMore:
@@ -1537,6 +1562,10 @@ definitions:
     type: object
   response.MessageResponse:
     properties:
+      assets:
+        items:
+          $ref: '#/definitions/response.MessageAsset'
+        type: array
       conversationId:
         type: string
       createdTime:
@@ -2189,6 +2218,8 @@ paths:
       - asset
   /assets/{assetsId}/confirm:
     post:
+      description: Returns PROCESSING while inspection runs. Poll GET /assets/{assetsId}
+        until READY or REJECTED.
       parameters:
       - description: Asset UUID
         format: uuid
@@ -2200,9 +2231,13 @@ paths:
       - application/json
       responses:
         "200":
-          description: Confirmed asset UUID
+          description: Already READY
           schema:
-            type: string
+            $ref: '#/definitions/response.AssetResponse'
+        "202":
+          description: Queued for inspection
+          schema:
+            $ref: '#/definitions/response.AssetResponse'
         "400":
           description: Bad Request
           schema:
@@ -2234,6 +2269,9 @@ paths:
       - asset
   /assets/upload:
     post:
+      description: access_support=message requires conversationId and current active
+        Trip membership. The resulting asset is reserved for that conversation; Post/Comment
+        uploads carry no conversationId.
       parameters:
       - description: upload request
         in: body
@@ -2795,6 +2833,9 @@ paths:
     post:
       consumes:
       - application/json
+      description: Supply text or up to six confirmed assetIds reserved for this conversation,
+        optionally with a caption/reply. Combined media size is at most 40,000,000
+        bytes. Retry unchanged clientMessageId safely.
       parameters:
       - description: Conversation UUID
         in: path
@@ -2826,6 +2867,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -2848,7 +2893,7 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Send text message
+      summary: Send a text or media message
       tags:
       - chat
   /conversations/{conversationId}/messages/{messageId}:
@@ -2953,7 +2998,7 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Edit text message
+      summary: Edit message text or media caption
       tags:
       - chat
   /conversations/{conversationId}/polls:

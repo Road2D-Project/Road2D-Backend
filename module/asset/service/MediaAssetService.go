@@ -101,7 +101,7 @@ func (svc *AssetMediaService) CreatePendingAsset(ctx context.Context, actor uuid
 		return nil, objectStorage.ErrUnsupportedType
 	}
 	id := uuid.New()
-	path := in.AccessSupport.String() + "/" + id.String() + ext
+	path := "staging/" + in.AccessSupport.String() + "/" + id.String() + ext
 	// Signing is local. Never expose the URL unless the pending row is persisted.
 	// No external delete is needed when insertion fails: no client has this URL.
 	upload, err := svc.storageClient.SignUpload(ctx, ASSET_NAMESPACE, path, options)
@@ -115,6 +115,7 @@ func (svc *AssetMediaService) CreatePendingAsset(ctx context.Context, actor uuid
 	}
 	asset := &model.MediaAsset{Base: utils.Base{ID: id}, UploaderId: &actor, ObjectPath: path, ContentType: contentType, AssetName: name, SizeBytes: in.SizeBytes, Status: enum.PENDING, UploadExpiresAt: &expires}
 	asset.ReservedConversationID = in.ConversationID
+	asset.StagingPath = path
 	if _, err := svc.repo.CreatePendingAsset(ctx, asset); err != nil {
 		return nil, err
 	}
@@ -135,10 +136,10 @@ func (svc *AssetMediaService) Confirm(ctx context.Context, actor, id uuid.UUID) 
 	if err := svc.authorizeReservation(ctx, actor, asset.ReservedConversationID); err != nil {
 		return "", err
 	}
-	if asset.Status == enum.CONFIRMED {
+	if asset.Status == enum.READY || asset.Status == enum.PROCESSING {
 		return id.String(), nil
 	}
-	if asset.Status != enum.PENDING {
+	if asset.Status != enum.PENDING && asset.Status != enum.CONFIRMED {
 		return "", ErrAssetConflict
 	}
 	info, err := svc.storageClient.HeadObject(ctx, ASSET_NAMESPACE, asset.ObjectPath)
@@ -182,16 +183,19 @@ func (svc *AssetMediaService) GetAsset(ctx context.Context, actor, id uuid.UUID)
 		return nil, err
 	}
 	view := &response.AssetResponse{AssetID: asset.ID, AssetName: asset.AssetName, ContentType: asset.ContentType, SizeBytes: asset.SizeBytes, Status: asset.Status, CreatedTime: asset.CreatedAt}
-	if asset.Status == enum.PENDING {
+	view.RejectionReason = asset.RejectionReason
+	if asset.Status == enum.PENDING || asset.Status == enum.PROCESSING || asset.Status == enum.REJECTED || asset.Status == enum.CONFIRMED {
 		return view, nil
 	}
-	if asset.Status != enum.CONFIRMED {
+	if asset.Status != enum.READY {
 		return nil, ErrAssetConflict
 	}
 	if asset.ObjectPath == "" {
 		return nil, ErrLegacyAsset
 	}
 	view.URL, err = svc.storageClient.DownloadURL(ctx, ASSET_NAMESPACE, asset.ObjectPath)
+	expires := time.Now().UTC().Add(objectStorage.AssetDownloadLifetime)
+	view.URLExpiresAt = &expires
 	if err != nil {
 		return nil, err
 	}
