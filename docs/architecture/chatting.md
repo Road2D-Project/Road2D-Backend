@@ -200,3 +200,7 @@ and pending/retention indexes. No Redis stream is required for chat dispatch.
 
 Swagger describes the HTTP upgrade/statuses. Test clients should open a real
 WebSocket; the docs UI's ordinary HTTP request does not perform an upgrade.
+
+## Poll invalidations
+
+Poll publication emits `chat.messageCreated` with `pollId`. Subsequent `poll.updated`, `poll.closed` and `poll.cancelled` events use the existing conversation delivery/replay path. Clients fetch the authorized current Poll state; these invalidations contain identifiers/revisions rather than options or counts. HTTP history now includes a batched Poll card projection. [Conversation](../../module/conversation/README.md) owns REST/history; [Poll](../../module/poll/README.md) owns ballots and deadlines. Message attachment support remains unimplemented.

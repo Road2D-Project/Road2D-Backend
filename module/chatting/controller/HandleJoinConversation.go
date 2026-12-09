@@ -10,7 +10,7 @@ import (
 
 // HandleJoinConversation upgrades only a current active trip member.
 // @Summary Open the active conversation WebSocket
-// @Description Pushes sync hints and transient typing. Durable writes use REST. Browser clients may authenticate with access_token as described in docs/chatting.md.
+// @Description Pushes sync hints and transient typing. Durable writes use REST. Browser clients may authenticate with access_token as described in docs/architecture/chatting.md.
 // @Tags Chatting
 // @Security BearerAuth
 // @Param conversationId path string true "Conversation UUID"

@@ -1,6 +1,6 @@
 # Off-route (`DEVIATED`) and redirect
 
-How the tracking room decides that a rider left the saved hop, what it does next, and which websocket frames the room emits. Graph planning stays in [trip route](trip-route.md). The socket runtime stays in [realtime rooms](realtime.md). Checkpoint persistence, Redis Streams delivery, and operations are in [tracking streams](tracking-streams.md).
+How the tracking room decides that a rider left the saved hop, what it does next, and which websocket frames the room emits. Graph planning stays in [trip route](trip-route.md). The socket runtime stays in [realtime rooms](../architecture/realtime.md). Checkpoint persistence, Redis Streams delivery, and operations are in [tracking streams](../operations/tracking-streams.md).
 
 The client sends raw GPS. It never sends "I am off the route". The room is the authority.
 
@@ -158,7 +158,7 @@ Client job: decode `polyline`, draw it as the detour to `target`, keep it until 
 
 A late `failed` has no polyline. Keep the previous `ready` line if a refresh is in flight. The room still holds that old route until the new generation answers.
 
-On join or reconnect, the server sends `tracking.snapshot` after `tracking.success`. Each visible rider's current redirect is included when available, so clients can restore the line without waiting for a new `ready` event. A client can request it again with `tracking.resync`. Snapshot redirect fields follow `RedirectCheckpoint` (`pending`, `failed`, `polyline`, and route metrics); they do not carry the lifecycle event's `status` field. Private resting riders' coordinates and redirects are hidden from other users. See [snapshot handling](realtime.md#join-reconnect-and-resync-snapshots).
+On join or reconnect, the server sends `tracking.snapshot` after `tracking.success`. Each visible rider's current redirect is included when available, so clients can restore the line without waiting for a new `ready` event. A client can request it again with `tracking.resync`. Snapshot redirect fields follow `RedirectCheckpoint` (`pending`, `failed`, `polyline`, and route metrics); they do not carry the lifecycle event's `status` field. Private resting riders' coordinates and redirects are hidden from other users. See [snapshot handling](../architecture/realtime.md#join-reconnect-and-resync-snapshots).
 
 ## Situations
 
@@ -262,7 +262,7 @@ after applying required migrations. The deployment supports one tracking server
 and multiple redirect workers. Old-owner jobs are not rerouted to a restarted
 server; fresh GPS triggers a new redirect job when needed.
 
-See [tracking streams](tracking-streams.md) for the pipeline, checkpoint sequence
+See [tracking streams](../operations/tracking-streams.md) for the pipeline, checkpoint sequence
 semantics, stream/group names, redelivery boundaries, cloud setup, inspection
 commands, and test cleanup. Checkpoints are snapshots; this version has no
 transactional outbox or exactly-once provider execution.

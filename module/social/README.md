@@ -1,4 +1,14 @@
-# Social module
+# Social
+
+## Overview
+
+Social owns publishing, interactions and directed discovery. Friendship and Trip membership remain independent of Post visibility.
+
+## Terminology
+
+Audience is `authenticated`, `followers` or `private`. A Trip attachment is permission-scoped context on an ordinary Post. A root Comment may have direct replies only. A Bookmark is private saved state, not a visibility grant.
+
+## Design
 
 Social is split into six submodules. Each follows the existing
 controller → service → repository layout; its `model/request` and
@@ -28,22 +38,36 @@ and signed cursors live in `internal/common`; shared HTTP/persistence adapters l
 `internal`. Persistence models are registered in `configuration.AutoMigrate`;
 V14 adds Social indexes/constraints and V15 adds Asset cleanup indexes/backfill.
 
-## Basic API
+
+## Data Model
+
+```mermaid
+erDiagram
+    USERS o|--o{ POSTS : authors
+    POSTS ||--o{ POST_COMMENTS : receives
+    POST_COMMENTS o|--o{ POST_COMMENTS : replies
+    POSTS ||--o{ POST_REACTIONS : receives
+    POSTS ||--o{ POST_BOOKMARKS : saved
+    USERS ||--o{ USER_FOLLOWS : follower
+    USERS ||--o{ USER_FOLLOWS : following
+    USERS ||--o{ POST_REACTIONS : reacts
+    USERS ||--o{ POST_BOOKMARKS : saves
+    USERS o|--o{ POST_COMMENTS : authors
+    TRIPS o|--o{ POSTS : attachment
+    LOCATIONS o|--o{ POSTS : context
+    POSTS ||--o{ POST_ASSETS : orders
+    POST_COMMENTS ||--o{ COMMENT_ASSETS : orders
+    MEDIA_ASSET ||--o| POST_ASSETS : referenced_by
+    MEDIA_ASSET ||--o| COMMENT_ASSETS : referenced_by
+```
+
+Self-replies are rejected by CHECK; a composite FK enforces same-Post parentage. Root-only/live-parent eligibility and Post nonempty-content rules are transactional. Unique keys enforce creation identity, reactions, bookmarks, directed follow pairs and attachment positions/asset ownership within each relation. Permanent Asset claims serialize cross-kind ownership.
+
+## Workflows
 
 All paths are under `/v1` and require Bearer authentication. Production wiring
 applies the existing per-user limiter to writes. Responses use dedicated DTOs and
 `Cache-Control: private, no-store`.
-
-- Post: POST/GET `/posts`; GET/PATCH/DELETE `/posts/:postId`. List filters are
-  optional `authorId` and `tripId`; the latter also requires Trip read access.
-- Comment: POST/GET `/posts/:postId/comments`; PATCH/DELETE
-  `/posts/:postId/comments/:commentId`; GET `.../:commentId/replies`.
-- Reaction: PUT/DELETE `/posts/:postId/reaction`, with PUT body `{"kind":"like"}`.
-- Bookmark: PUT/DELETE `/posts/:postId/bookmark`; GET `/me/bookmarks`.
-- Follow: PUT/DELETE `/users/:userId/follow`; GET `/users/:userId/followers`
-  and `/users/:userId/following`.
-- Feed: GET `/feed?mode=home|explore`. Home selects self/followed authors;
-  Explore selects authenticated-audience posts. Both apply current visibility.
 
 POST post/comment requests require `clientOperationId`. An identical retry returns
 200 and `replayed=true`; a first creation returns 201. Reusing a UUID with different
@@ -122,8 +146,8 @@ implements `ClaimMedia`, `RetireMedia` and `ReadMedia` using Asset's public API.
 Image/video policy belongs to Social,
 while Asset's claim, metadata and deletion lifecycle can be reused by other content.
 
-The API process runs an Asset cleanup worker independently of the chat outbox
-flag. Post detach/delete records DELETING plus `cleanup_after` atomically; the
+The current API process starts an Asset cleanup worker unconditionally.
+Post detach/delete records DELETING plus `cleanup_after` atomically; the
 worker deletes the exact stored key outside the transaction and marks DELETED.
 Failures retry after five minutes. Unbound pending/confirmed uploads expire after
 24 hours. Claims and expiry contend on row locks. Cleanup waits until the signed
@@ -136,7 +160,8 @@ URLs immediately; already issued URLs remain valid until expiry or object deleti
 Confirmation checks object metadata, not decoded bytes. A signed PUT is reusable
 until expiry; immutable final-key promotion and byte inspection are separate work.
 
-## Model boundaries
+
+## Algorithms and Business Rules
 
 - `PostAudience` supports `authenticated`, `followers`, and `private`.
   Friendship remains independent of Follow and does not grant Social access.
@@ -155,7 +180,39 @@ until expiry; immutable final-key promotion and byte inspection are separate wor
 - HTTP responses must use dedicated DTOs, not serialize persistence models or
   their GORM associations. `FeedQuery.ViewerID` comes from authenticated identity.
 
-## Migration and remaining integration
+
+## API Reference
+
+All paths include `/v1`. The table identifies the read scope; mutation-specific authorship/moderation rules are described above and enforced in services. Removing one's reaction/bookmark does not return inaccessible Post data.
+
+| Method | Path | Access | Operation |
+|---|---|---|---|
+| GET | `/v1/feed` | Authenticated; visible Post scope | Read the chronological home or explore feed |
+| GET | `/v1/me/bookmarks` | Own saved list, filtered by current visibility | List own saved posts that remain visible |
+| GET | `/v1/posts` | Authenticated; visible Post scope | List currently visible posts |
+| POST | `/v1/posts` | Authenticated author | Publish a text, media or trip post |
+| GET | `/v1/posts/{postId}` | Authenticated; visible Post scope | Read a visible post |
+| DELETE | `/v1/posts/{postId}` | Post author | Tombstone an owned post |
+| PATCH | `/v1/posts/{postId}` | Post author | Edit an owned post with an expected revision |
+| PUT | `/v1/posts/{postId}/bookmark` | Authenticated; visible Post scope | Privately save a visible post |
+| DELETE | `/v1/posts/{postId}/bookmark` | Owner of bookmark; visibility loss allowed | Remove an own bookmark including after access loss |
+| GET | `/v1/posts/{postId}/comments` | Authenticated; visible Post scope | List root comments and retained root placeholders |
+| POST | `/v1/posts/{postId}/comments` | Authenticated; visible Post scope | Create a comment or reply to a live root |
+| DELETE | `/v1/posts/{postId}/comments/{commentId}` | Comment author or Post owner | Tombstone a comment as its author or post owner |
+| PATCH | `/v1/posts/{postId}/comments/{commentId}` | Comment author under visible Post | Edit an owned comment with an expected revision |
+| GET | `/v1/posts/{postId}/comments/{commentId}/replies` | Authenticated; visible Post scope | List live replies to a root |
+| PUT | `/v1/posts/{postId}/reaction` | Authenticated; visible Post scope | Like a visible post idempotently |
+| DELETE | `/v1/posts/{postId}/reaction` | Owner of reaction; visibility loss allowed | Remove an own reaction including after access loss |
+| PUT | `/v1/users/{userId}/follow` | Authenticated; own outgoing follow edge | Follow another user idempotently |
+| DELETE | `/v1/users/{userId}/follow` | Authenticated; own outgoing follow edge | Remove own directed follow idempotently |
+| GET | `/v1/users/{userId}/followers` | Authenticated; minimal relationship profiles | List a user's followers |
+| GET | `/v1/users/{userId}/following` | Authenticated; minimal relationship profiles | List a user's following |
+
+## Integration
+
+Post/Comment services define write consumer interfaces. Transaction-bound `ContentAttachments` maintains each owning relation, and `AssetAdapter` consumes shared Asset capabilities. Trip summaries/link checks use the Trip-owned access facade. Feed and Bookmark reuse the Post projection, including current authorized assets. No separate Social socket or notification subsystem is introduced.
+
+## Consistency and Reliability
 
 The migration adds the same-post comment constraint explicitly: unique
 `(post_id, id)` and composite FK
@@ -180,7 +237,7 @@ intended PostgreSQL configuration before starting the updated API.
 PostgreSQL integration checks use `ROAD2D_TEST_POSTGRES_DSN` and disposable schemas:
 `go test ./module/share/configuration/... ./module/social/... ./utils/enum`.
 
-Services enforce current audience checks, nonempty text/trip content, live-root
+Services enforce current audience checks, nonempty text/media/trip Post content and nonempty Comment text, live-root
 reply depth, immutable authorship/operation identity, expected revisions, and
 moderation. A comment author edits their own content; the post owner may delete
 others' comments. Root tombstones preserve other authors' replies. Users may
@@ -202,3 +259,15 @@ Swagger from handler annotations; do not edit the generated JSON/YAML by hand.
 Design references: `docs/prompt/social-chat-plan.md` Phase 4,
 `docs/prompt/road2d_social_media_specification.md` §18, and
 `docs/prompt/social-phase-4-erd.md`.
+
+## Configuration
+
+The composition root supplies the configured JWT secret for signed cursor derivation, current authentication middleware, rate limiter and storage signer. Page defaults are 20 and maximum 50. Storage policy belongs to [Asset](../asset/README.md), not Feed configuration.
+
+## Limitations
+
+The historical 40,000,000-byte combined Post media limit and aggregate upload quotas are not enforced by the current adapter. Confirmation is metadata-only and signed URLs remain bearer capabilities. There is no inbox notification implementation, friendship-based audience, deep reply nesting or alternative reaction kind. Historical proposals are context rather than guarantees.
+
+## References
+
+[Composition](Social.go), [visibility SQL](internal/persistence/Access.go), [projection](internal/persistence/PostViews.go), [shared attachments](internal/persistence/ContentAttachments.go), [Asset authorizer](AssetAccess.go), [integration tests](post/repository/CommentAssetsPostgres_test.go), [runtime operations](../../docs/operations/runtime.md).

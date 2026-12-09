@@ -1,72 +1,86 @@
-# Asset upload and confirmation
+# Asset
 
-Both `POST /v1/assets/upload` and `POST /v1/assets/:assetsId/confirm` require
-authentication. Uploader ownership comes from the authenticated user; a legacy
-`uploaderId`, `referenceId` and `orderInStorage` request properties are ignored.
-Only a content transaction can establish a parent relationship and display order.
+## Overview
 
-Upload requests supply `contentType`, `assetName`, the exact `sizeBytes`, and
-`access_support` (`comment`, `post`, or `message`). The response retains its
-existing `AssetId` field and temporary PUT URL, path, required headers, and expiry.
-PUT raw bytes of the exact declared size using those headers. Parse the JSON
-response rather than copying JSON-escaped URLs literally.
+Asset owns persistent media reservations, authenticated upload/metadata confirmation, authorization delegation and asynchronous storage cleanup. Social owns content attachment relations; ObjectStorage owns R2 operations. This is the canonical persistent Asset contract; bucket setup remains in [R2 media](../../docs/operations/r2-media.md).
 
-The service creates the UUID and path, signs the URL, then persists the pending
-record before returning that URL. It stores `object_path`, never the signed PUT
-URL. Signing/insertion failure returns the original error without issuing a
-misdirected storage delete. No client can use an upload URL that was not returned.
+## Terminology
 
-Confirm loads the caller's asset, HEADs its stored path, and verifies actual size
-and MIME metadata against the declaration/policy before the conditional status
-update. Missing or foreign IDs return 404; missing upload, metadata mismatch, or
-unsupported state returns 409. Repeating an already-confirmed request is safe.
-This is metadata confirmation, not inspection of image bytes/codecs/duration.
+`MediaAsset` maps to `media_asset` (singular). Asset ID identifies a database record; object path identifies storage bytes. CONFIRMED means metadata checked, not decoded/inspected or immutable. `claimed_at` records a permanent, server-established claim.
 
-Run the existing migration command to add the object path, claim and cleanup columns.
-Legacy rows containing only a PUT URL require a new upload; confirmation returns
-409 instead of guessing their path. The old `url` column remains for compatibility
-but is not written or exposed by the new flow. No application migration is run
-automatically by these changes.
+## Design
 
-`GET /v1/assets/:assetsId` returns owner-only metadata while unbound. Pending
-assets have no viewing URL; confirmed assets receive a fresh temporary GET URL
-(one-hour TTL). Once claimed, every viewer, including the uploader, must pass
-the injected `AttachmentReadAuthorizer`. The Social implementation resolves the
-trusted `post_assets`/`comment_assets` relations and applies Post visibility plus
-live Comment state where applicable. Deleting/deleted and
-unauthorized assets return 404. IDs, upload prefixes and query parameters grant
-no permission. Message integration is not wired yet.
+`AssetMediaService` consumes repository/storage interfaces and `AttachmentReadAuthorizer`. `access/ContentAssets` exposes transaction-bound claim/read/retire capabilities. Social's adapter translates these into its consumer contracts. No R2 calls occur in parent mutation transactions.
 
-`DELETE /v1/assets/:assetsId` returns 204 for an owned unreferenced asset or its
-existing deleted tombstone. Missing/foreign IDs return 404. A claimed asset or
-legacy nonnull reference returns 409: removal goes through its parent. Deletion first
-locks the row and commits DELETING, then deletes the exact stored R2 object path,
-then commits DELETED. Storage/database failures keep retry state and the key.
-The caller retries DELETE after 503. GET and confirm cannot resurrect that state.
-Database tombstones are retained; no object key is accepted from a request.
+## Data Model
 
-Post defines `PostAssets` and Comment defines `CommentAssets` as consumer interfaces.
-Social's transaction-bound
-adapter calls `access.ContentAssets`: claim checks authenticated ownership,
-CONFIRMED state and absence of a previous claim under row locks. Post applies its
-own image/video policy, then inserts ordered links in the same transaction.
-`claimed_at` is permanent, so an asset cannot be moved/reused after detach.
+```mermaid
+erDiagram
+    MEDIA_ASSET ||--o| POST_ASSETS : referenced_by
+    MEDIA_ASSET ||--o| COMMENT_ASSETS : referenced_by
+    POSTS ||--o{ POST_ASSETS : orders
+    POST_COMMENTS ||--o{ COMMENT_ASSETS : orders
+```
 
-Removing a Post/Comment attachment or deleting its parent atomically removes links and sets
-DELETING/`cleanup_after`. These rows form a durable deletion queue independent of
-the chat outbox. Post deletion also retires all its Comment/reply attachments.
-The API's cleanup worker sweeps each minute, deleting exact keys
-outside transactions; storage failures retry after five minutes. Unbound uploads
-older than 24 hours are queued under the same locks as claim. Legacy reference
-rows are preserved for manual reconciliation.
+The relation FKs/unique asset IDs live in Social models. `MediaAsset.UploaderId` is a nullable UUID without a declared GORM User FK; do not infer a user cascade. `ReferenceId` and `OrderInStorage` are legacy fields. New upload input does not establish those references. Cross-kind exclusive ownership is enforced by the permanent claim under row locks, not a cross-table SQL uniqueness constraint. Object path/claim/cleanup metadata are excluded from public DTOs; the legacy URL column is retained but unused by new writes.
 
-The worker waits past PUT expiry plus one hour for in-flight uploads. Direct
-DELETE leaves a cleanup marker for a final sweep too. An existing PUT URL remains
-valid until expiry and can recreate an object before that sweep. Very long
-in-flight uploads need an R2 lifecycle backstop. Existing viewing URLs remain
-bearer credentials until expiry/object deletion; changing parent access prevents
-new URLs. Immutable final-object promotion and byte inspection remain separate
-work; CONFIRMED means metadata checked.
+## Workflows
 
-Tests use fake storage and optional isolated PostgreSQL schemas via
-`ROAD2D_TEST_POSTGRES_DSN`. No test uploads/deletes real R2 objects.
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant Asset
+    participant DB as PostgreSQL
+    participant R2
+    participant Social
+    Browser->>Asset: Reserve MIME, bytes and filename
+    Asset->>DB: Persist PENDING and object path
+    Asset-->>Browser: Signed PUT and AssetId
+    Browser->>R2: PUT raw file with signed headers
+    Browser->>Asset: Confirm Asset ID
+    Asset->>R2: HEAD metadata
+    Asset->>DB: Conditional CONFIRMED
+    Browser->>Social: Publish with ordered assetIds
+    Social->>DB: Lock parent and claim assets atomically
+```
+
+Signing is local and occurs before insert, but the URL is returned only after persistence succeeds. Paths are server-generated from support prefix, UUID and MIME extension. Filename is retained as metadata. `uploaderId`, `referenceId`, and `orderInStorage` request fields are ignored for authority/linkage. Upload response currently spells its ID `AssetId`.
+
+## Algorithms and Business Rules
+
+Confirm checks uploader ownership, object path, actual HEAD size/MIME and storage policy. A repeated confirmed request is safe; missing upload or incompatible metadata/state conflicts. A claim requires uploader ownership, CONFIRMED, no prior claim/legacy reference, and a path. UUID-sorted row locks serialize competing claims. Social additionally permits images/videos and at most six attachments per content item.
+
+Unbound GET requires ownership. Claimed GET delegates to Social: a live visible Post or a live authored Comment under a visible Post is required. The uploader has no bypass. DELETING/DELETED rows are not signed. Direct DELETE rejects claimed/legacy-referenced assets; remove them through their parent.
+
+## API Reference
+
+| Method | Path | Access | Operation |
+|---|---|---|---|
+| POST | `/v1/assets/upload` | Authenticated uploader | Reserve and sign PUT |
+| POST | `/v1/assets/:assetsId/confirm` | Uploader | Validate HEAD and confirm |
+| GET | `/v1/assets/:assetsId` | Uploader if unbound; parent reader if claimed | Metadata and optional GET URL |
+| DELETE | `/v1/assets/:assetsId` | Uploader, unclaimed | Retryable deletion |
+
+Foreign/missing IDs return 404. Pending GET returns no URL. State/legacy-path/attachment conflicts return 409. Direct deletion returns 204 for completion or its tombstone. See [OpenAPI](../../docs/swagger.json) for DTO/error schemas.
+
+## Integration
+
+Social stores ordered `post_assets` and `comment_assets`; it does not duplicate object keys. Post deletion retires its own assets and those of all comments/replies. Comment root deletion preserves other authors' live replies. Message integration is not yet wired. [ObjectStorage](../objectStorage/README.md) supplies policy/signing/HEAD/delete; [runtime operations](../../docs/operations/runtime.md) owns worker procedures.
+
+## Consistency and Reliability
+
+Parent detach records DELETING and `cleanup_after` in the same DB transaction. The worker performs exact-path deletion afterward and records DELETED. Direct Asset DELETE commits intent, performs deletion synchronously, then completes; failures retain retry state. Its cleanup marker also permits a later final sweep. Unclaimed pending/confirmed records older than 24 hours are queued under the same locks as claim. Legacy reference/pathless rows require reconciliation.
+
+The worker waits past PUT expiry plus one hour before final cleanup, retries storage failures after five minutes and never reuses keys. Concurrent deletion is idempotent at the object boundary, not an exactly-once external transaction. Keep an R2 lifecycle backstop for unusually long in-flight uploads.
+
+## Configuration
+
+Per-file defaults: image 5,000,000 bytes, video 25,000,000, audio 5,000,000. `MEDIA_MAX_IMAGE_BYTES`, `MEDIA_MAX_VIDEO_BYTES`, `MEDIA_MAX_AUDIO_BYTES` override policy. PUT TTL is 15 minutes and GET TTL one hour, currently constants. Shared R2 configuration is documented in [R2 setup](../../docs/operations/r2-media.md).
+
+## Limitations
+
+No byte/codec/duration inspection, final-key promotion, aggregate upload quotas or immediate revocation of issued URLs. A valid PUT may replace bytes until expiry. CONFIRMED is not safe to describe as an inspected/immutable READY state. Historical plans using `media_assets`, PROCESSING/READY or outbox cleanup do not describe this implementation.
+
+## References
+
+[Model](model/Asset.go), [service](service/MediaAssetService.go), [claims](access/ContentAssets.go), [cleanup queries](repository/CleanupAssets.go), [worker](worker/CleanupWorker.go), [Social authorizer](../social/AssetAccess.go), [repository tests](repository/AssetPostgres_test.go).
