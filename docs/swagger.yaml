@@ -78,6 +78,21 @@ definitions:
       name:
         type: string
     type: object
+  common.MediaAssetView:
+    properties:
+      assetId:
+        type: string
+      assetName:
+        type: string
+      contentType:
+        type: string
+      position:
+        type: integer
+      sizeBytes:
+        type: integer
+      url:
+        type: string
+    type: object
   common.TripAttachment:
     properties:
       available:
@@ -401,6 +416,10 @@ definitions:
     type: object
   request.CreateCommentRequest:
     properties:
+      assetIds:
+        items:
+          type: string
+        type: array
       body:
         maxLength: 2000
         type: string
@@ -693,14 +712,16 @@ definitions:
     type: object
   request.UpdateCommentRequest:
     properties:
+      assetIds:
+        items:
+          type: string
+        type: array
       body:
-        maxLength: 2000
         type: string
       expectedRevision:
         minimum: 1
         type: integer
     required:
-    - body
     - expectedRevision
     type: object
   request.UpdateDestinationRequest:
@@ -826,10 +847,6 @@ definitions:
       assetName:
         type: string
       contentType:
-        type: string
-      orderInStorage:
-        type: integer
-      referenceId:
         type: string
       sizeBytes:
         type: integer
@@ -983,6 +1000,10 @@ definitions:
     type: object
   response.CommentResponse:
     properties:
+      assets:
+        items:
+          $ref: '#/definitions/common.MediaAssetView'
+        type: array
       author:
         $ref: '#/definitions/common.UserProfile'
       body:
@@ -1555,6 +1576,21 @@ definitions:
       global_code:
         type: string
     type: object
+  response.PostAssetResponse:
+    properties:
+      assetId:
+        type: string
+      assetName:
+        type: string
+      contentType:
+        type: string
+      position:
+        type: integer
+      sizeBytes:
+        type: integer
+      url:
+        type: string
+    type: object
   response.PostListResponse:
     properties:
       hasMore:
@@ -1568,6 +1604,10 @@ definitions:
     type: object
   response.PostResponse:
     properties:
+      assets:
+        items:
+          $ref: '#/definitions/response.PostAssetResponse'
+        type: array
       audience:
         type: string
       author:
@@ -1969,7 +2009,7 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Get an owned asset by ID
+      summary: Get an asset authorized by ownership or parent visibility
       tags:
       - asset
   /assets/{assetsId}/confirm:
@@ -4487,8 +4527,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Text and optional Trip/catalog links. Nonempty assetIds returns
-        503 until shared asset integration is available. Identical clientOperationId
+      description: Up to six owned confirmed image/video assetIds, in display order.
+        Assets are claimed atomically and cannot be reused. Identical clientOperationId
         retries return 200 with replayed=true; changed payload returns 409.
       parameters:
       - description: Post and client operation UUID
@@ -4542,7 +4582,7 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Publish a text or trip post
+      summary: Publish a text, media or trip post
       tags:
       - social-post
   /posts/{postId}:
@@ -4652,8 +4692,9 @@ paths:
       consumes:
       - application/json
       description: Omitted fields are preserved. Null clears tripId/locationId only.
-        Text, audience and assetIds cannot be null. Nonempty assetIds returns 503
-        until shared asset integration is available.
+        Text, audience and assetIds cannot be null. assetIds replaces the ordered
+        attachment list; removed assets are queued for deletion. Keep text, a trip
+        attachment or at least one media asset.
       parameters:
       - description: Post UUID
         format: uuid
@@ -4879,6 +4920,9 @@ paths:
     post:
       consumes:
       - application/json
+      description: Nonempty text is required. Optional assetIds claims up to six owned
+        confirmed image/video assets in display order. Creation and attachment changes
+        are atomic.
       parameters:
       - description: Post UUID
         format: uuid
@@ -5000,6 +5044,9 @@ paths:
     patch:
       consumes:
       - application/json
+      description: Supply body, assetIds, or both. Omitted fields are preserved; null
+        is rejected. assetIds replaces the ordered list; [] removes all attachments.
+        Text must stay nonempty. Only the comment author may edit.
       parameters:
       - description: Post UUID
         format: uuid
@@ -5013,7 +5060,7 @@ paths:
         name: commentId
         required: true
         type: string
-      - description: Expected revision and body
+      - description: Expected revision and changed body/assetIds
         in: body
         name: body
         required: true

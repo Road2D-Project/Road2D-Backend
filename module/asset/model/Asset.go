@@ -3,6 +3,7 @@ package model
 import (
 	"Road-To-Destination-BE/utils"
 	"Road-To-Destination-BE/utils/enum"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -19,6 +20,10 @@ type MediaAsset struct {
 	AssetName   string
 	SizeBytes   int64
 	Status      enum.AssetStatus `gorm:"column:status"`
+	// Set only by a transaction-bound content integration; never from upload input.
+	ClaimedAt       *time.Time `json:"-"`
+	UploadExpiresAt *time.Time `json:"-"`
+	CleanupAfter    *time.Time `json:"-" gorm:"index"`
 }
 
 func (MediaAsset) TableName() string { return "media_asset" }

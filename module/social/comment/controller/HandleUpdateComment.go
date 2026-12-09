@@ -10,13 +10,14 @@ import (
 
 // HandleUpdateComment Edit an owned comment with an expected revision.
 // @Summary Edit an owned comment with an expected revision
+// @Description Supply body, assetIds, or both. Omitted fields are preserved; null is rejected. assetIds replaces the ordered list; [] removes all attachments. Text must stay nonempty. Only the comment author may edit.
 // @Tags social-comment
 // @Produce json
 // @Security BearerAuth
 // @Param postId path string true "Post UUID" format(uuid)
 // @Param commentId path string true "Comment UUID" format(uuid)
 // @Accept json
-// @Param body body request.UpdateCommentRequest true "Expected revision and body"
+// @Param body body request.UpdateCommentRequest true "Expected revision and changed body/assetIds"
 // @Success 200 {object} response.CommentResponse
 // @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
 // @Router /posts/{postId}/comments/{commentId} [patch]

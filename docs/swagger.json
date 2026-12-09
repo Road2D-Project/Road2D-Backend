@@ -104,7 +104,7 @@
                 "tags": [
                     "asset"
                 ],
-                "summary": "Get an owned asset by ID",
+                "summary": "Get an asset authorized by ownership or parent visibility",
                 "parameters": [
                     {
                         "type": "string",
@@ -3920,7 +3920,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Text and optional Trip/catalog links. Nonempty assetIds returns 503 until shared asset integration is available. Identical clientOperationId retries return 200 with replayed=true; changed payload returns 409.",
+                "description": "Up to six owned confirmed image/video assetIds, in display order. Assets are claimed atomically and cannot be reused. Identical clientOperationId retries return 200 with replayed=true; changed payload returns 409.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3930,7 +3930,7 @@
                 "tags": [
                     "social-post"
                 ],
-                "summary": "Publish a text or trip post",
+                "summary": "Publish a text, media or trip post",
                 "parameters": [
                     {
                         "description": "Post and client operation UUID",
@@ -4170,7 +4170,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Omitted fields are preserved. Null clears tripId/locationId only. Text, audience and assetIds cannot be null. Nonempty assetIds returns 503 until shared asset integration is available.",
+                "description": "Omitted fields are preserved. Null clears tripId/locationId only. Text, audience and assetIds cannot be null. assetIds replaces the ordered attachment list; removed assets are queued for deletion. Keep text, a trip attachment or at least one media asset.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4517,6 +4517,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Nonempty text is required. Optional assetIds claims up to six owned confirmed image/video assets in display order. Creation and attachment changes are atomic.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4702,6 +4703,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Supply body, assetIds, or both. Omitted fields are preserved; null is rejected. assetIds replaces the ordered list; [] removes all attachments. Text must stay nonempty. Only the comment author may edit.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4730,7 +4732,7 @@
                         "required": true
                     },
                     {
-                        "description": "Expected revision and body",
+                        "description": "Expected revision and changed body/assetIds",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -7824,6 +7826,29 @@
                 }
             }
         },
+        "common.MediaAssetView": {
+            "type": "object",
+            "properties": {
+                "assetId": {
+                    "type": "string"
+                },
+                "assetName": {
+                    "type": "string"
+                },
+                "contentType": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "sizeBytes": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "common.TripAttachment": {
             "type": "object",
             "properties": {
@@ -8313,6 +8338,12 @@
                 "clientOperationId"
             ],
             "properties": {
+                "assetIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "body": {
                     "type": "string",
                     "maxLength": 2000
@@ -8730,13 +8761,17 @@
         "request.UpdateCommentRequest": {
             "type": "object",
             "required": [
-                "body",
                 "expectedRevision"
             ],
             "properties": {
+                "assetIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "body": {
-                    "type": "string",
-                    "maxLength": 2000
+                    "type": "string"
                 },
                 "expectedRevision": {
                     "type": "integer",
@@ -8925,12 +8960,6 @@
                     "type": "string"
                 },
                 "contentType": {
-                    "type": "string"
-                },
-                "orderInStorage": {
-                    "type": "integer"
-                },
-                "referenceId": {
                     "type": "string"
                 },
                 "sizeBytes": {
@@ -9158,6 +9187,12 @@
         "response.CommentResponse": {
             "type": "object",
             "properties": {
+                "assets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/common.MediaAssetView"
+                    }
+                },
                 "author": {
                     "$ref": "#/definitions/common.UserProfile"
                 },
@@ -10028,6 +10063,29 @@
                 }
             }
         },
+        "response.PostAssetResponse": {
+            "type": "object",
+            "properties": {
+                "assetId": {
+                    "type": "string"
+                },
+                "assetName": {
+                    "type": "string"
+                },
+                "contentType": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "sizeBytes": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "response.PostListResponse": {
             "type": "object",
             "properties": {
@@ -10048,6 +10106,12 @@
         "response.PostResponse": {
             "type": "object",
             "properties": {
+                "assets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.PostAssetResponse"
+                    }
+                },
                 "audience": {
                     "type": "string"
                 },

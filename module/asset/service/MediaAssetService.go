@@ -11,12 +11,14 @@ import (
 	"github.com/google/uuid"
 	"mime"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
 const ASSET_NAMESPACE = "asset"
 
 type AssetMediaRepository interface {
+	FindAsset(context.Context, uuid.UUID) (*model.MediaAsset, error)
 	CreatePendingAsset(context.Context, *model.MediaAsset) (*uuid.UUID, error)
 	FindOwnedAsset(context.Context, uuid.UUID, uuid.UUID) (*model.MediaAsset, error)
 	ConfirmOwnedAsset(context.Context, uuid.UUID, uuid.UUID) error
@@ -31,8 +33,18 @@ type AssetStorage interface {
 	Delete(context.Context, string, []string) error
 }
 type AssetMediaService struct {
-	repo          AssetMediaRepository
-	storageClient AssetStorage
+	repo            AssetMediaRepository
+	storageClient   AssetStorage
+	attachmentReads AttachmentReadAuthorizer
+}
+
+type AttachmentReadAuthorizer interface {
+	AuthorizeAttachmentRead(context.Context, uuid.UUID, uuid.UUID) error
+}
+
+func (svc *AssetMediaService) WithAttachmentReads(reads AttachmentReadAuthorizer) *AssetMediaService {
+	svc.attachmentReads = reads
+	return svc
 }
 
 func NewAssetMediaService(repo AssetMediaRepository, storage AssetStorage) *AssetMediaService {
@@ -67,7 +79,12 @@ func (svc *AssetMediaService) CreatePendingAsset(ctx context.Context, actor uuid
 	if err != nil {
 		return nil, err
 	}
-	asset := &model.MediaAsset{Base: utils.Base{ID: id}, UploaderId: &actor, ReferenceId: in.ReferenceId, OrderInStorage: in.OrderInStorage, ObjectPath: path, ContentType: contentType, AssetName: name, SizeBytes: in.SizeBytes, Status: enum.PENDING}
+	// Legacy reference/order input never establishes an attachment or permission.
+	expires := upload.ExpiresAt
+	if expires.IsZero() {
+		expires = time.Now().UTC().Add(15 * time.Minute)
+	}
+	asset := &model.MediaAsset{Base: utils.Base{ID: id}, UploaderId: &actor, ObjectPath: path, ContentType: contentType, AssetName: name, SizeBytes: in.SizeBytes, Status: enum.PENDING, UploadExpiresAt: &expires}
 	if _, err := svc.repo.CreatePendingAsset(ctx, asset); err != nil {
 		return nil, err
 	}
@@ -112,11 +129,21 @@ func (svc *AssetMediaService) GetAsset(ctx context.Context, actor, id uuid.UUID)
 	if actor == uuid.Nil || id == uuid.Nil {
 		return nil, ErrInvalidInput
 	}
-	asset, err := svc.repo.FindOwnedAsset(ctx, actor, id)
+	asset, err := svc.repo.FindAsset(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	if asset.Status == enum.DELETED || asset.Status == enum.DELETING {
+		return nil, ErrAssetNotFound
+	}
+	if asset.ClaimedAt != nil {
+		if svc.attachmentReads == nil {
+			return nil, ErrAssetNotFound
+		}
+		if err := svc.attachmentReads.AuthorizeAttachmentRead(ctx, actor, id); err != nil {
+			return nil, err
+		}
+	} else if asset.UploaderId == nil || *asset.UploaderId != actor {
 		return nil, ErrAssetNotFound
 	}
 	view := &response.AssetResponse{AssetID: asset.ID, AssetName: asset.AssetName, ContentType: asset.ContentType, SizeBytes: asset.SizeBytes, Status: asset.Status, CreatedTime: asset.CreatedAt}

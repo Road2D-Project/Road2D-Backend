@@ -35,6 +35,13 @@ func PostViews(ctx context.Context, db *gorm.DB, reader PostContextReader, actor
 	if err != nil {
 		return nil, err
 	}
+	assets := map[uuid.UUID][]response.PostAssetResponse{}
+	if media, ok := reader.(PostAssetReader); ok {
+		assets, err = media.ListPostAssets(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+	}
 	tripRows, err := reader.GetVisibleTripSummaries(ctx, actor, trips)
 	if err != nil {
 		return nil, err
@@ -81,6 +88,10 @@ func PostViews(ctx context.Context, db *gorm.DB, reader PostContextReader, actor
 	for _, post := range posts {
 		view := response.PostResponse{ID: post.ID, Body: post.Body, Audience: post.Audience, Revision: post.Revision, CreatedTime: post.CreatedAt, EditedAt: post.EditedAt,
 			LikeCount: likeMap[post.ID].Count, CommentCount: commentMap[post.ID], ViewerHasLiked: likeMap[post.ID].Own, ViewerHasBookmarked: bookmarks[post.ID], CursorKey: common2.Boundary{CreatedAt: post.CreatedAt, ID: post.ID}}
+		view.Assets = assets[post.ID]
+		if view.Assets == nil {
+			view.Assets = []response.PostAssetResponse{}
+		}
 		if post.AuthorID != nil {
 			if author, ok := profiles[*post.AuthorID]; ok {
 				view.Author = &author

@@ -22,6 +22,7 @@ type PostRecords interface {
 type PostWrite struct {
 	Records PostRecords
 	Links   ContextLinks
+	Assets  PostAssets
 }
 type PostTransaction func(context.Context, func(PostWrite) error) error
 type PostReader interface {
@@ -79,10 +80,10 @@ func (s *PostService) Create(ctx context.Context, actor uuid.UUID, in request.Cr
 			id, replayed = existing.ID, true
 			return nil
 		}
-		if len(in.AssetIDs) > 0 {
+		if len(in.AssetIDs) > 0 && tx.Assets == nil {
 			return common2.ErrMediaUnavailable
 		}
-		if body == "" && in.TripID == nil {
+		if body == "" && in.TripID == nil && len(in.AssetIDs) == 0 {
 			return common2.ErrInvalidInput
 		}
 		if in.TripID != nil {
@@ -98,6 +99,11 @@ func (s *PostService) Create(ctx context.Context, actor uuid.UUID, in request.Cr
 		row := model.Post{AuthorID: &actor, Audience: *in.Audience, Body: body, TripID: in.TripID, HasTripAttachment: in.TripID != nil, LocationID: in.LocationID, ClientOperationID: in.ClientOperationID, RequestHash: hash, Revision: 1}
 		if err := tx.Records.Insert(ctx, &row); err != nil {
 			return err
+		}
+		if tx.Assets != nil {
+			if err := tx.Assets.ReplacePostAssets(ctx, actor, row.ID, in.AssetIDs); err != nil {
+				return err
+			}
 		}
 		id, replayed = row.ID, false
 		return nil
@@ -172,7 +178,7 @@ func (s *PostService) Update(ctx context.Context, actor, id uuid.UUID, in reques
 		if post.Revision != in.ExpectedRevision {
 			return common2.ErrConflict
 		}
-		if len(in.AssetIDs.Value) > 0 {
+		if len(in.AssetIDs.Value) > 0 && tx.Assets == nil {
 			return common2.ErrMediaUnavailable
 		}
 		if in.Body.Present {
@@ -194,7 +200,20 @@ func (s *PostService) Update(ctx context.Context, actor, id uuid.UUID, in reques
 				post.LocationID = &in.LocationID.Value
 			}
 		}
-		if post.Body == "" && !post.HasTripAttachment {
+		var assetCount int64
+		if tx.Assets != nil {
+			if in.AssetIDs.Present {
+				if err := tx.Assets.ReplacePostAssets(ctx, actor, id, in.AssetIDs.Value); err != nil {
+					return err
+				}
+			}
+			var err error
+			assetCount, err = tx.Assets.CountPostAssets(ctx, id)
+			if err != nil {
+				return err
+			}
+		}
+		if post.Body == "" && !post.HasTripAttachment && assetCount == 0 {
 			return common2.ErrInvalidInput
 		}
 		now := time.Now().UTC()
@@ -219,6 +238,11 @@ func (s *PostService) Delete(ctx context.Context, actor, id uuid.UUID) error {
 		}
 		if post.DeletedAt != nil {
 			return nil
+		}
+		if tx.Assets != nil {
+			if err := tx.Assets.RemovePostAssets(ctx, id); err != nil {
+				return err
+			}
 		}
 		now := time.Now().UTC()
 		post.DeletedAt = &now
@@ -256,15 +280,5 @@ func idScope(id *uuid.UUID) string {
 	return id.String()
 }
 func validateAssets(ids []uuid.UUID) error {
-	if len(ids) > 6 {
-		return common2.ErrInvalidInput
-	}
-	seen := map[uuid.UUID]bool{}
-	for _, id := range ids {
-		if id == uuid.Nil || seen[id] {
-			return common2.ErrInvalidInput
-		}
-		seen[id] = true
-	}
-	return nil
+	return common2.ValidateAssetIDs(ids)
 }

@@ -22,6 +22,12 @@ type PostRepository struct {
 	db               *gorm.DB
 	newLinks         ContextLinksFactory
 	newContextReader persistence.ContextReaderFactory
+	newAssets        PostAssetsFactory
+}
+
+func (r *PostRepository) WithPostAssets(factory PostAssetsFactory) *PostRepository {
+	r.newAssets = factory
+	return r
 }
 
 func NewPostRepository(db *gorm.DB, links ContextLinksFactory, readers persistence.ContextReaderFactory) *PostRepository {
@@ -30,7 +36,11 @@ func NewPostRepository(db *gorm.DB, links ContextLinksFactory, readers persisten
 func (r *PostRepository) Transaction(ctx context.Context, run func(service.PostWrite) error) error {
 	return persistence.Transaction(ctx, r.db, false, func(tx *gorm.DB) error {
 		bound := NewPostRepository(tx, r.newLinks, r.newContextReader)
-		return run(service.PostWrite{Records: bound, Links: r.newLinks(tx)})
+		write := service.PostWrite{Records: bound, Links: r.newLinks(tx)}
+		if r.newAssets != nil {
+			write.Assets = NewPostAssets(tx, r.newAssets(tx))
+		}
+		return run(write)
 	})
 }
 func (r *PostRepository) FindAttempt(ctx context.Context, actor, operation uuid.UUID) (*model.Post, error) {

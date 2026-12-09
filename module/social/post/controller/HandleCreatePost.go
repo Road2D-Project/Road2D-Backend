@@ -8,9 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// HandleCreatePost Publish a text or trip post.
-// @Summary Publish a text or trip post
-// @Description Text and optional Trip/catalog links. Nonempty assetIds returns 503 until shared media integration is available. Identical clientOperationId retries return 200 with replayed=true; changed payload returns 409.
+// HandleCreatePost publishes text, media and optional trip attachments.
+// @Summary Publish a text, media or trip post
+// @Description Up to six owned confirmed image/video assetIds, in display order. Assets are claimed atomically and cannot be reused. Identical clientOperationId retries return 200 with replayed=true; changed payload returns 409.
 // @Tags social-post
 // @Produce json
 // @Security BearerAuth

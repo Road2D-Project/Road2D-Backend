@@ -4,6 +4,7 @@ package social
 
 import (
 	"Road-To-Destination-BE/middleware"
+	assetAccess "Road-To-Destination-BE/module/asset/access"
 	"Road-To-Destination-BE/module/share"
 	bookmarkController "Road-To-Destination-BE/module/social/bookmark/controller"
 	bookmarkRepository "Road-To-Destination-BE/module/social/bookmark/repository"
@@ -35,12 +36,18 @@ import (
 type Module struct{ controllers []share.RouterRegistrar }
 type WriteLimiter interface{ RequireLimiter() gin.HandlerFunc }
 
+type AssetURLSigner interface{ integration.AssetURLSigner }
+type postReadContext struct {
+	persistence.PostContextReader
+	persistence.PostAssetReader
+}
+
 var _ share.RouterRegistrar = (*Module)(nil)
 
 // NewSocialModule wires the six submodules; the shared cursor codec is stable across
 // processes using the same configured access secret. No routes bypass auth.
-func NewSocialModule(db *gorm.DB, auth *middleware.AuthenticationMiddleware, secret []byte, limiter WriteLimiter) (*Module, error) {
-	if auth == nil {
+func NewSocialModule(db *gorm.DB, auth *middleware.AuthenticationMiddleware, secret []byte, limiter WriteLimiter, media AssetURLSigner) (*Module, error) {
+	if auth == nil || media == nil {
 		return nil, common2.ErrInvalidInput
 	}
 	codec, err := common2.NewCursorCodec(secret)
@@ -53,9 +60,14 @@ func NewSocialModule(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sec
 		return integration.NewTripAdapter(tripAccess.NewReader(tx))
 	}
 	newLinks := func(tx *gorm.DB) postService.ContextLinks { return newTripAdapter(tx) }
-	newContextReader := func(tx *gorm.DB) persistence.PostContextReader { return newTripAdapter(tx) }
-	posts := postRepository.NewPostRepository(db, newLinks, newContextReader)
-	comments := commentRepository.NewCommentRepository(db)
+	newAssets := func(tx *gorm.DB) postRepository.ContentAssetStore {
+		return integration.NewAssetAdapter(assetAccess.NewContentAssets(tx), media)
+	}
+	newContextReader := func(tx *gorm.DB) persistence.PostContextReader {
+		return postReadContext{newTripAdapter(tx), postRepository.NewPostAssets(tx, newAssets(tx))}
+	}
+	posts := postRepository.NewPostRepository(db, newLinks, newContextReader).WithPostAssets(newAssets)
+	comments := commentRepository.NewCommentRepository(db).WithCommentAssets(func(tx *gorm.DB) persistence.ContentAssetStore { return newAssets(tx) })
 	reactions := reactionRepository.NewReactionRepository(db)
 	bookmarks := bookmarkRepository.NewBookmarkRepository(db, newContextReader)
 	follows := followRepository.NewFollowRepository(db)

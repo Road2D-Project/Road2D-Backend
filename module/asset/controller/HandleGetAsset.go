@@ -5,8 +5,8 @@ import (
 	"net/http"
 )
 
-// HandleGetAsset returns metadata and a temporary viewing URL for an owned confirmed asset.
-// @Summary Get an owned asset by ID
+// HandleGetAsset checks the parent policy for attached assets and ownership otherwise.
+// @Summary Get an asset authorized by ownership or parent visibility
 // @Tags asset
 // @Produce json
 // @Security BearerAuth

@@ -9,6 +9,7 @@ import (
 )
 
 type PostResponse struct {
+	Assets              []PostAssetResponse      `json:"assets"`
 	ID                  uuid.UUID                `json:"id"`
 	Author              *common2.UserProfile     `json:"author"`
 	Body                string                   `json:"body"`

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"time"
 )
 
 type AssetRepository struct{ db *gorm.DB }
@@ -34,7 +35,7 @@ func (a *AssetRepository) BeginOwnedAssetDeletion(ctx context.Context, actor, id
 		if row.Status == enum.DELETED {
 			return nil
 		}
-		if row.ReferenceId != nil {
+		if row.ReferenceId != nil || row.ClaimedAt != nil {
 			return service.ErrAssetConflict
 		}
 		if row.ObjectPath == "" {
@@ -46,12 +47,21 @@ func (a *AssetRepository) BeginOwnedAssetDeletion(ctx context.Context, actor, id
 		if row.Status == enum.DELETING {
 			return nil
 		}
-		if err := tx.Model(&row).Update("status", enum.DELETING).Error; err != nil {
+		if err := tx.Model(&row).Updates(map[string]any{"status": enum.DELETING, "cleanup_after": time.Now().UTC()}).Error; err != nil {
 			return err
 		}
 		row.Status = enum.DELETING
 		return nil
 	})
+	return &row, err
+}
+
+func (a *AssetRepository) FindAsset(ctx context.Context, id uuid.UUID) (*model.MediaAsset, error) {
+	var row model.MediaAsset
+	err := a.db.WithContext(ctx).First(&row, "id = ?", id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, service.ErrAssetNotFound
+	}
 	return &row, err
 }
 

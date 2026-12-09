@@ -52,6 +52,8 @@ func AutoMigrate(db *gorm.DB) error {
 		&bookmarkModel.PostBookmark{},
 		&followModel.UserFollow{},
 		&assetModel.MediaAsset{},
+		&postModel.PostAsset{},
+		&commentModel.CommentAsset{},
 	); err != nil {
 		return err
 	}

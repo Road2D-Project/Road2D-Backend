@@ -2,8 +2,10 @@ package persistence
 
 import (
 	"Road-To-Destination-BE/module/social/internal/common"
+	"Road-To-Destination-BE/module/social/post/model/response"
 	"Road-To-Destination-BE/utils/enum"
 	"context"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -26,6 +28,10 @@ type CatalogLocationReader interface {
 type PostContextReader interface {
 	TripSummaryReader
 	CatalogLocationReader
+}
+
+type PostAssetReader interface {
+	ListPostAssets(context.Context, []uuid.UUID) (map[uuid.UUID][]response.PostAssetResponse, error)
 }
 
 // ContextReaderFactory binds integrations to the current read snapshot. This

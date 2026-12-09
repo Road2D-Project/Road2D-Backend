@@ -16,7 +16,15 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-type CommentRepository struct{ db *gorm.DB }
+type CommentRepository struct {
+	db        *gorm.DB
+	newAssets CommentAssetsFactory
+}
+
+func (r *CommentRepository) WithCommentAssets(factory CommentAssetsFactory) *CommentRepository {
+	r.newAssets = factory
+	return r
+}
 
 func NewCommentRepository(db *gorm.DB) *CommentRepository { return &CommentRepository{db: db} }
 func (r *CommentRepository) Transaction(ctx context.Context, actor, postID uuid.UUID, run func(service.CommentWrite) error) error {
@@ -28,7 +36,11 @@ func (r *CommentRepository) Transaction(ctx context.Context, actor, postID uuid.
 		if err := persistence.AuthorizePost(tx, actor, postID); err != nil {
 			return err
 		}
-		return run(service.CommentWrite{PostAuthorID: *post.AuthorID, Records: NewCommentRepository(tx)})
+		write := service.CommentWrite{PostAuthorID: *post.AuthorID, Records: NewCommentRepository(tx)}
+		if r.newAssets != nil {
+			write.Assets = NewCommentAssets(tx, r.newAssets(tx))
+		}
+		return run(write)
 	})
 }
 func (r *CommentRepository) FindAttempt(ctx context.Context, actor, operation uuid.UUID) (*model.PostComment, error) {
@@ -78,6 +90,9 @@ func (r *CommentRepository) Get(ctx context.Context, actor, postID, id uuid.UUID
 		if err != nil {
 			return err
 		}
+		if err := r.attachCommentAssets(ctx, tx, rows); err != nil {
+			return err
+		}
 		result = rows[0]
 		return nil
 	})
@@ -113,7 +128,10 @@ func (r *CommentRepository) List(ctx context.Context, actor, postID uuid.UUID, p
 		}
 		var err error
 		result, err = commentViews(tx, actor, rows)
-		return err
+		if err != nil {
+			return err
+		}
+		return r.attachCommentAssets(ctx, tx, result)
 	})
 	return result, err
 }
@@ -161,6 +179,7 @@ func commentViews(db *gorm.DB, actor uuid.UUID, rows []model.PostComment) ([]res
 	}
 	for _, row := range rows {
 		view := response.CommentResponse{ID: row.ID, PostID: row.PostID, ParentCommentID: row.ParentCommentID, Revision: row.Revision, CreatedTime: row.CreatedAt, EditedAt: row.EditedAt, DeletedAt: row.DeletedAt, ReplyCount: countMap[row.ID], CursorKey: common2.Boundary{CreatedAt: row.CreatedAt, ID: row.ID}}
+		view.Assets = []common2.MediaAssetView{}
 		own := row.AuthorID != nil && *row.AuthorID == actor
 		view.CanEdit = own && row.DeletedAt == nil
 		view.CanDelete = (own || postOwners[row.PostID]) && row.DeletedAt == nil
@@ -176,4 +195,26 @@ func commentViews(db *gorm.DB, actor uuid.UUID, rows []model.PostComment) ([]res
 		result = append(result, view)
 	}
 	return result, nil
+}
+
+func (r *CommentRepository) attachCommentAssets(ctx context.Context, tx *gorm.DB, rows []response.CommentResponse) error {
+	if r.newAssets == nil {
+		return nil
+	}
+	var live []uuid.UUID
+	for _, row := range rows {
+		if row.DeletedAt == nil && row.Author != nil {
+			live = append(live, row.ID)
+		}
+	}
+	assets, err := NewCommentAssets(tx, r.newAssets(tx)).ListCommentAssets(ctx, live)
+	if err != nil {
+		return err
+	}
+	for i := range rows {
+		if rows[i].DeletedAt == nil && len(assets[rows[i].ID]) > 0 {
+			rows[i].Assets = assets[rows[i].ID]
+		}
+	}
+	return nil
 }

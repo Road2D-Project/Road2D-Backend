@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"strings"
 	"testing"
+	"time"
 )
 
 type assetRecords struct {
@@ -18,6 +19,40 @@ type assetRecords struct {
 	insertErr   error
 	confirms    int
 	completeErr error
+}
+
+type attachmentPolicy struct {
+	err   error
+	calls int
+}
+
+func (p *attachmentPolicy) AuthorizeAttachmentRead(context.Context, uuid.UUID, uuid.UUID) error {
+	p.calls++
+	return p.err
+}
+
+func TestAttachedAssetReadsUseParentPolicyIncludingForUploader(t *testing.T) {
+	owner, viewer := uuid.New(), uuid.New()
+	claimed := time.Now()
+	records := &assetRecords{row: &model.MediaAsset{UploaderId: &owner, Status: enum.CONFIRMED, ObjectPath: "POST/photo.png", ClaimedAt: &claimed}}
+	records.row.ID = uuid.New()
+	storage := &assetStorage{}
+	policy := &attachmentPolicy{err: service.ErrAssetNotFound}
+	svc := service.NewAssetMediaService(records, storage).WithAttachmentReads(policy)
+	if _, err := svc.GetAsset(t.Context(), owner, records.row.ID); !errors.Is(err, service.ErrAssetNotFound) || storage.viewCalls != 0 {
+		t.Fatalf("uploader bypass: %v", err)
+	}
+	policy.err = nil
+	if out, err := svc.GetAsset(t.Context(), viewer, records.row.ID); err != nil || out.URL == "" {
+		t.Fatalf("authorized viewer denied: %v", err)
+	}
+	records.row.Status = enum.DELETING
+	if _, err := svc.GetAsset(t.Context(), viewer, records.row.ID); !errors.Is(err, service.ErrAssetNotFound) || storage.viewCalls != 1 {
+		t.Fatalf("retired asset signed: %v", err)
+	}
+	if policy.calls != 2 {
+		t.Fatal("retired state must be denied before parent lookup")
+	}
 }
 
 func (r *assetRecords) BeginOwnedAssetDeletion(ctx context.Context, actor, id uuid.UUID) (*model.MediaAsset, error) {
@@ -55,6 +90,13 @@ func (r *assetRecords) CreatePendingAsset(_ context.Context, row *model.MediaAss
 }
 func (r *assetRecords) FindOwnedAsset(_ context.Context, actor, id uuid.UUID) (*model.MediaAsset, error) {
 	if r.row == nil || r.row.ID != id || r.row.UploaderId == nil || *r.row.UploaderId != actor {
+		return nil, service.ErrAssetNotFound
+	}
+	return r.row, nil
+}
+
+func (r *assetRecords) FindAsset(_ context.Context, id uuid.UUID) (*model.MediaAsset, error) {
+	if r.row == nil || r.row.ID != id {
 		return nil, service.ErrAssetNotFound
 	}
 	return r.row, nil

@@ -10,6 +10,10 @@ Consumer maps optimize a single rider on one line. Live-location apps only show 
 /v1
 ├── /auth/user/*     public — accounts (JWT, mail reset)
 ├── /goong/*         playground — Goong maps (X-Playground-Key)
+├── /posts/*         JWT — posts, comments, likes, private bookmarks
+├── /feed            JWT — chronological home/explore feed
+├── /me/bookmarks    JWT — own currently visible saved posts
+├── /users/:id/*     JWT — following and follower lists
 └── /serp-api/*      scratch Google Maps via SerpApi
 ```
 
@@ -23,6 +27,7 @@ Travel (one trip's snapshot of a leg; frozen rows are history)
 ```
 
 - **authentication** — register, login, refresh, profile, forget / reset password
+- **social** — text/trip/media posts, one-level comments/replies with media, likes, private bookmarks, directed follows, and chronological feeds. Post and Comment assets inherit parent visibility and use shared Asset cleanup. See [Social API and contracts](module/social/README.md).
 - **maps** — Goong v2 playground: autocomplete, place detail, geocode, directions, trip TSP
 - **realtime / tracking** — WebSocket rooms, GPS tracking, checkpoint recovery, and Redis Streams redirect workers. See [realtime](docs/realtime.md), [off-route rules](docs/tracking-deviation.md), and [stream operations](docs/tracking-streams.md).
 - **trip** — trip CRUD, membership, and invite links. Membership: [docs/trip-members.md](docs/trip-members.md). Planning and routing: [docs/trip-route.md](docs/trip-route.md)
@@ -125,7 +130,7 @@ A new seed entity is a file under `cmd/cli/seed/`, registered from `NewSeederCom
 
 1. `version.Apply` runs every step in [module/share/configuration/version](module/share/configuration/version/Steps.go), oldest first.
 2. GORM `AutoMigrate` creates missing tables and adds missing columns and indexes from the model structs.
-3. `version.ApplyAfterModels` applies repairs that require the new tables. V12 adds chat constraints/backfills, V13 adds outbox lifecycle indexes, and V14 adds Social query indexes and the same-post comment-parent FK. The five Social models are registered; Feed remains query-only and shared media integration is separate.
+3. `version.ApplyAfterModels` applies repairs that require the new tables. V12 adds chat constraints/backfills, V13 adds outbox lifecycle indexes, V14 adds Social query indexes and the same-post comment-parent FK, and V15 adds Asset cleanup indexes/backfill. Social models include `post_assets` and `comment_assets`; Feed remains query-only.
 
 There is no `schema_migrations` table. Each step runs on every migrate, including a database that is already current. A fresh database usually has no table yet, so the step returns immediately and `AutoMigrate` builds the column from the model.
 

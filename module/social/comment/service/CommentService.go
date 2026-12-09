@@ -22,6 +22,7 @@ type CommentRecords interface {
 type CommentWrite struct {
 	PostAuthorID uuid.UUID
 	Records      CommentRecords
+	Assets       CommentAssets
 }
 type CommentTransaction func(context.Context, uuid.UUID, uuid.UUID, func(CommentWrite) error) error
 type CommentReader interface {
@@ -49,11 +50,21 @@ func (s *CommentService) Create(ctx context.Context, actor, postID uuid.UUID, in
 	if body == "" {
 		return response.CommentResponse{}, common2.ErrInvalidInput
 	}
+	if err := common2.ValidateAssetIDs(in.AssetIDs); err != nil {
+		return response.CommentResponse{}, err
+	}
 	hash, err := common2.RequestHash(struct {
 		PostID   uuid.UUID
 		ParentID *uuid.UUID
 		Body     string
 	}{postID, in.ParentCommentID, body})
+	// Preserve retry identity for comments created before media support.
+	if err == nil && len(in.AssetIDs) > 0 {
+		hash, err = common2.RequestHash(struct {
+			ContentHash string
+			AssetIDs    []uuid.UUID
+		}{hash, in.AssetIDs})
+	}
 	if err != nil {
 		return response.CommentResponse{}, err
 	}
@@ -90,6 +101,14 @@ func (s *CommentService) Create(ctx context.Context, actor, postID uuid.UUID, in
 		if err := tx.Records.Insert(ctx, &row); err != nil {
 			return err
 		}
+		if len(in.AssetIDs) > 0 && tx.Assets == nil {
+			return common2.ErrMediaUnavailable
+		}
+		if tx.Assets != nil {
+			if err := tx.Assets.ReplaceCommentAssets(ctx, actor, row.ID, in.AssetIDs); err != nil {
+				return err
+			}
+		}
 		id, replayed = row.ID, false
 		return nil
 	})
@@ -102,15 +121,18 @@ func (s *CommentService) Create(ctx context.Context, actor, postID uuid.UUID, in
 }
 
 func (s *CommentService) Update(ctx context.Context, actor, postID, id uuid.UUID, in request.UpdateCommentRequest) (response.CommentResponse, error) {
-	if actor == uuid.Nil || postID == uuid.Nil || id == uuid.Nil || in.ExpectedRevision < 1 {
+	if actor == uuid.Nil || postID == uuid.Nil || id == uuid.Nil || in.ExpectedRevision < 1 || (!in.Body.Present && !in.AssetIDs.Present) || in.Body.Null || in.AssetIDs.Null {
 		return response.CommentResponse{}, common2.ErrInvalidInput
 	}
-	body, err := common2.Text(in.Body, 2000)
+	body, err := common2.Text(in.Body.Value, 2000)
 	if err != nil {
 		return response.CommentResponse{}, err
 	}
-	if body == "" {
+	if in.Body.Present && body == "" {
 		return response.CommentResponse{}, common2.ErrInvalidInput
+	}
+	if err := common2.ValidateAssetIDs(in.AssetIDs.Value); err != nil {
+		return response.CommentResponse{}, err
 	}
 	err = s.transaction(ctx, actor, postID, func(tx CommentWrite) error {
 		row, err := tx.Records.Lock(ctx, postID, id)
@@ -127,7 +149,17 @@ func (s *CommentService) Update(ctx context.Context, actor, postID, id uuid.UUID
 			return common2.ErrConflict
 		}
 		now := time.Now().UTC()
-		row.Body = body
+		if in.Body.Present {
+			row.Body = body
+		}
+		if in.AssetIDs.Present {
+			if tx.Assets == nil {
+				return common2.ErrMediaUnavailable
+			}
+			if err := tx.Assets.ReplaceCommentAssets(ctx, actor, id, in.AssetIDs.Value); err != nil {
+				return err
+			}
+		}
 		row.EditedAt = &now
 		row.Revision++
 		return tx.Records.Update(ctx, row)
@@ -152,6 +184,11 @@ func (s *CommentService) Delete(ctx context.Context, actor, postID, id uuid.UUID
 		}
 		if row.DeletedAt != nil {
 			return nil
+		}
+		if tx.Assets != nil {
+			if err := tx.Assets.RemoveCommentAssets(ctx, id); err != nil {
+				return err
+			}
 		}
 		now := time.Now().UTC()
 		row.Body = ""

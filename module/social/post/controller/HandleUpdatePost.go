@@ -10,7 +10,7 @@ import (
 
 // HandleUpdatePost Edit an owned post with an expected revision.
 // @Summary Edit an owned post with an expected revision
-// @Description Omitted fields are preserved. Null clears tripId/locationId only. Text, audience and assetIds cannot be null. Nonempty assetIds returns 503 until shared media integration is available.
+// @Description Omitted fields are preserved. Null clears tripId/locationId only. Text, audience and assetIds cannot be null. assetIds replaces the ordered attachment list; removed assets are queued for deletion. Keep text, a trip attachment or at least one media asset.
 // @Tags social-post
 // @Produce json
 // @Security BearerAuth

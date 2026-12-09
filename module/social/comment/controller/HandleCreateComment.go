@@ -10,6 +10,7 @@ import (
 
 // HandleCreateComment Create a comment or reply to a live root.
 // @Summary Create a comment or reply to a live root
+// @Description Nonempty text is required. Optional assetIds claims up to six owned confirmed image/video assets in display order. Creation and attachment changes are atomic.
 // @Tags social-comment
 // @Produce json
 // @Security BearerAuth
