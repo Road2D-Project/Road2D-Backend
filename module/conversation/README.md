@@ -29,6 +29,8 @@ erDiagram
 
 Unique `(conversation_id, seq)` orders messages; unique `(conversation_id, sender_id, client_message_id)` guards creation identity. The composite reply FK prevents cross-conversation replies. Nullable sender FKs use SET NULL. Tombstones retain sequence/reply identity and clear text. Conversation/Trip removal cascades durable dependent rows; independent removal events survive outside that FK.
 
+Conversation has a nullable custom `name` and `avt_url`. Until a custom name is set, responses use the current Trip name. Renaming chat does not rename Trip. `avt_url` is a supplied HTTP(S) URL, returned as null when unset; use a durable URL rather than an expiring asset download URL.
+
 ## Workflows
 
 Assign the next sequence, persist the Message/request hash, claim READY assets and append `chat.messageCreated` in one transaction. Reusing the same key/payload returns the original Message; different payload conflicts. Media sends have `kind: "media"`; attachment-only sends are valid and text-only retry identity is preserved. Responses/history return ordered `assets`, or `[]` for empty/deleted media. Edit/delete enforce author/moderator rules and revision/lifecycle checks. Poll publication uses its owning facade in the same transaction.
@@ -57,6 +59,8 @@ All routes require Bearer authentication and current active Trip membership.
 |---|---|---|---|
 | GET | `/v1/conversations` | Current user's accessible Trips | List summaries |
 | GET | `/v1/conversations/:conversationId` | Active member | Detail/summary |
+| PATCH | `/v1/conversations/:conversationId` | Active member | Change shared chat name/avatar |
+| GET | `/v1/conversations/:conversationId/media` | Active member | Shared images/videos, filter by type/sender |
 | GET | `/v1/conversations/:conversationId/messages` | Active member | Before/after sequence history |
 | POST | `/v1/conversations/:conversationId/messages` | Active member | Retry-safe text/media send |
 | PATCH | `/v1/conversations/:conversationId/messages/:messageId` | Sender | Revision-checked text edit |
@@ -66,6 +70,10 @@ All routes require Bearer authentication and current active Trip membership.
 | GET | `/v1/conversations/:conversationId/events` | Active member | Replay visible events |
 
 History defaults to 30 messages, maximum 100; before/after filters are mutually exclusive. Replay older than retained bounds returns 410 with resync information. See generated [OpenAPI](../../docs/swagger.json) for DTOs.
+
+PATCH the Conversation with `{"name":"Chuyến đi tuyệt vời","avt_url":"https://example.com/chat.png"}`. Both fields are optional, but at least one must be supplied. Name is trimmed and must contain 1–255 Unicode characters. `avt_url` accepts at most 2,048 bytes; null or an empty string removes it. Omitted fields stay unchanged. Every active member can update shared information. Changed values append a public `chat.conversationInfoUpdated` invalidation in the same transaction; clients refetch detail/list. An unchanged patch emits no event.
+
+`GET /v1/conversations/:conversationId/media?type=video&senderId=<uuid>&limit=30` returns `{media, hasMore, nextCursor}`. Omit `type` for both images and videos; supported values are `image` and `video`. Each item contains `assetId`, fresh signed `url`, file metadata, `position`, `messageId`, `messageSeq`, `senderId`, `senderUsername` and `createdTime`. Sender fields are null if the sender account was deleted. Results order by newest Message sequence, then attachment position; pages can split a multi-file Message without skipping files. Pass `nextCursor` as `cursor` with the same filters. Default limit is 30, maximum 100. Deleted Messages, audio and non-READY assets are excluded; inaccessible Conversations return 404 even when the result would be empty.
 
 ## Integration
 
@@ -80,6 +88,8 @@ Database-only mutations retry serialization/deadlock failures at most three time
 ## Configuration
 
 No separate chat database or roster cache is authoritative. Use the shared PostgreSQL configuration and [runtime operations](../../docs/operations/runtime.md).
+
+Run `go run . migrate` before deployment to add the nullable Conversation name/avatar columns. Existing Conversations retain Trip-name fallback and a null avatar; repeated migrations preserve custom values.
 
 ## Limitations
 

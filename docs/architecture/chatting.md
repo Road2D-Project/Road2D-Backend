@@ -154,7 +154,7 @@ and removes the user's transient state. Typing is never stored in the outbox.
 ## Committed events
 
 Conversation rooms receive `chat.messageCreated`, `chat.messageUpdated`,
-`chat.messageDeleted`, `chat.readUpdated` and `chat.preferencesUpdated`.
+`chat.messageDeleted`, `chat.readUpdated`, `chat.preferencesUpdated` and `chat.conversationInfoUpdated`.
 The payload matches REST replay: `eventId`, `type`, `conversationId`, `eventSeq`,
 `payload` and `createdTime`. Message payloads identify message IDs, sequences
 and revisions; fetch authorized REST detail for content. Read/preferences events
