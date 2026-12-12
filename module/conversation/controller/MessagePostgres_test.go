@@ -172,6 +172,7 @@ func TestChatWritesRollbackWhenOutboxInsertFails(t *testing.T) {
 		{"DELETE", "/messages/" + first.ID.String(), nil},
 		{"PUT", "/read", map[string]any{"lastReadSeq": 1}},
 		{"PATCH", "/preferences", map[string]any{"mutedUntil": time.Now().UTC().Add(time.Hour)}},
+		{"PATCH", "", map[string]any{"name": "must roll back", "avt_url": "https://example.test/rollback.png"}},
 	} {
 		f.send(t, &f.owner, operation.method, path+operation.suffix, operation.body, 503)
 	}
@@ -195,7 +196,7 @@ func TestChatWritesRollbackWhenOutboxInsertFails(t *testing.T) {
 	if err := f.db.First(&conversation, "id = ?", c.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if conversation.NextMessageSeq != 2 || conversation.NextEventSeq != 2 {
+	if conversation.NextMessageSeq != 2 || conversation.NextEventSeq != 2 || conversation.Name != nil || conversation.AvtURL != nil {
 		t.Fatal("failed mutations consumed sequences")
 	}
 }

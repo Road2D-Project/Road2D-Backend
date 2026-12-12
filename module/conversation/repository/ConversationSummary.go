@@ -4,7 +4,7 @@ package repository
 // initial cursor from messages preceding joined_at. Legacy unknown join times
 // conservatively start at zero. All fields/counts share one statement snapshot.
 const conversationSummarySQL = `WITH summaries AS (
-	SELECT c.id, c.trip_id, t.name, tm.role AS my_role,
+	SELECT c.id, c.trip_id, COALESCE(c.name, t.name) AS name, c.avt_url, tm.role AS my_role,
 		(SELECT COUNT(*) FROM trip_members roster WHERE roster.trip_id = c.trip_id AND roster.status = 'active') AS active_member_count,
 		read_state.seq AS last_read_seq, s.muted_until,
 		(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id

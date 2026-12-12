@@ -8,6 +8,7 @@ const (
 	EventMessageDeleted     = "chat.messageDeleted"
 	EventReadUpdated        = "chat.readUpdated"
 	EventPreferencesUpdated = "chat.preferencesUpdated"
+	EventInfoUpdated        = "chat.conversationInfoUpdated"
 	EventPollUpdated        = "poll.updated"
 	EventPollClosed         = "poll.closed"
 	EventPollCancelled      = "poll.cancelled"

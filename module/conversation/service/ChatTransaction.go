@@ -27,6 +27,10 @@ type ConversationEventAppender interface {
 	AppendEvent(context.Context, string, uuid.UUID, *uuid.UUID, model.ConversationEventPayload) error
 }
 
+type ConversationInfoStore interface {
+	SaveConversationInfo(context.Context) error
+}
+
 type ChatWrite struct {
 	Conversation *model.Conversation
 	Member       *tripModel.TripMember
@@ -35,6 +39,7 @@ type ChatWrite struct {
 	State        UserStateStore
 	Events       ConversationEventAppender
 	Assets       MessageAssets
+	Info         ConversationInfoStore
 }
 
 // ChatTransaction supplies capabilities bound to one database transaction.

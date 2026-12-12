@@ -206,16 +206,18 @@ func Run() error {
 		return err
 	}
 	messageAuthorizer := conversationAccess.NewAssetAuthorizer(dbConfig.GetDatabase())
+	newMessageMedia := func(bound *gorm.DB) conversationRepository.MessageMediaStore {
+		return conversationIntegration.NewAssetMediaAdapter(assetAccess.NewContentAssets(bound), mediaStorage)
+	}
 	newMessageAssets := func(tx *gorm.DB) conversationService.MessageAssets {
-		return conversationRepository.NewMessageAssetRepository(tx, func(bound *gorm.DB) conversationRepository.MessageMediaStore {
-			return conversationIntegration.NewAssetMediaAdapter(assetAccess.NewContentAssets(bound), mediaStorage)
-		})
+		return conversationRepository.NewMessageAssetRepository(tx, newMessageMedia)
 	}
 	routerRegistrars := []share.RouterRegistrar{
 		pollModule,
 		socialModule,
 		chattingCtrl,
-		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithPollCards(pollCards).WithMessageAssets(newMessageAssets),
+		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithPollCards(pollCards).WithMessageAssets(newMessageAssets).
+			WithConversationMedia(conversationRepository.NewMessageAssetRepository(dbConfig.GetDatabase(), newMessageMedia)),
 		authenController.NewAuthenticationController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
 		friendController.NewFriendController(dbConfig.GetDatabase(), authMw),
 		groupController.NewGroupController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw),
