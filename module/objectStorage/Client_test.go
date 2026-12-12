@@ -3,6 +3,7 @@ package objectStorage
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,57 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
+
+func TestAssetViewingURLExpiresSoonerThanAvatarURL(t *testing.T) {
+	client := configuredClient(t)
+	for namespace, ttl := range map[string]string{"asset": "300", "avatar": "3600", "trip": "3600"} {
+		signed, err := client.DownloadURL(t.Context(), namespace, "owner/image.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, _ := url.Parse(signed)
+		if parsed.Query().Get("X-Amz-Expires") != ttl {
+			t.Fatalf("%s TTL: %s", namespace, parsed.Query().Get("X-Amz-Expires"))
+		}
+	}
+}
+
+func TestCopyAndOpenUseExactKeysAndServerSideCredentials(t *testing.T) {
+	copies := 0
+	client := localStorageClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/media/asset/final/asset/attempt.png" {
+			t.Errorf("destination: %s", r.URL.Path)
+		}
+		if r.Header.Get("Authorization") == "" {
+			t.Error("missing server signature")
+		}
+		if r.Method == http.MethodPut {
+			copies++
+			source, err := url.PathUnescape(r.Header.Get("X-Amz-Copy-Source"))
+			if err != nil || source != "media/asset/staging/POST/source.png" {
+				t.Errorf("source: %s", source)
+			}
+			w.Header().Set("Content-Type", "application/xml")
+			io.WriteString(w, `<CopyObjectResult><ETag>"etag"</ETag><LastModified>2026-12-09T00:00:00Z</LastModified></CopyObjectResult>`)
+		} else {
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Content-Length", "3")
+			io.WriteString(w, "png")
+		}
+	})
+	if err := client.CopyObject(t.Context(), "asset", "staging/POST/source.png", "final/asset/attempt.png"); err != nil {
+		t.Fatal(err)
+	}
+	body, info, err := client.OpenObject(t.Context(), "asset", "final/asset/attempt.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer body.Close()
+	data, err := io.ReadAll(body)
+	if err != nil || string(data) != "png" || info.SizeBytes != 3 || info.ContentType != "image/png" || copies != 1 {
+		t.Fatalf("object response: %+v %v", info, err)
+	}
+}
 
 func configuredClient(t *testing.T) *Client {
 	t.Helper()

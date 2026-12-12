@@ -2,7 +2,7 @@
 
 All objects use the single bucket in `R2_BUCKET_NAME`. Keep public access disabled:
 neither a custom domain nor `R2_PUBLIC_BASE_URL` is required. The API signs uploads
-for 15 minutes and viewing URLs for one hour. Refetch the profile or trip to refresh
+for 15 minutes and viewing URLs for five minutes for Assets, one hour for avatar/Trip. Refetch the owning resource to refresh
 an expired viewing URL. Anyone holding a viewing URL can read that object until
 the link expires or the object is deleted.
 
@@ -95,9 +95,11 @@ in profile/trip JSON. No schema or existing-image migration is performed.
 
 ## Shared Asset integration
 
-The adapter supports the configured image/video/audio MIME policies. Persistent upload reservation, metadata confirmation and Post/Comment attachment lifecycle belong to [Asset](../../module/asset/README.md); [Social](../../module/social/README.md) supplies parent visibility and ordering. An accepted storage MIME does not imply that every content endpoint accepts that type. Message attachment integration is not implemented.
+The adapter supports configured image/video/audio MIME policies. Reservations, inspection, final-key promotion and Post/Comment/Message lifecycle belong to [Asset](../../module/asset/README.md); [Social](../../module/social/README.md) and [Conversation](../../module/conversation/README.md) supply parent visibility and order. An accepted storage MIME does not imply every content endpoint accepts that type.
 
-Avatar and cover workflows described above retain their existing ownership. Do not copy their path-based confirmation contracts into the Asset ID API. Inspection/transcoding, duration enforcement and immutable final-key promotion remain absent. PUT and GET URL expiry does not establish byte inspection or instant revocation.
+Asset uploads use `asset/staging/`; inspection copies to a unique `asset/final/` key and only READY is served. Confirm returns 202 while processing; poll GET by asset ID. Local audio/video needs ffprobe in PATH or `FFPROBE_PATH`; Docker installs FFmpeg. Storage credentials need GetObject, CopyObject and DeleteObject as well as upload permissions. Keep a lifecycle backstop scoped to staging; do not expire all final objects. Apply V18 before starting workers; legacy CONFIRMED rows are re-inspected and temporarily omit media.
+
+Avatar/cover workflows retain their existing path-based metadata confirmation; this Asset pipeline does not change them. No transcoding or instant revocation of issued URLs is provided.
 
 ## References
 

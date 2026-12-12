@@ -27,12 +27,26 @@ type ChatController struct {
 	reads       *service.ConversationService
 	messages    *service.MessageService
 	state       *service.ConversationStateService
+	media       *service.ConversationMediaService
 	events      *service.EventReplayService
 	auth        *middleware.AuthenticationMiddleware
 	sendLimiter MessageSendLimiter
+	newAssets   func(*gorm.DB) service.MessageAssets
+	db          *gorm.DB
+}
+
+func (ctrl *ChatController) WithMessageAssets(factory func(*gorm.DB) service.MessageAssets) *ChatController {
+	ctrl.newAssets = factory
+	ctrl.reads.WithMessageAssets(factory(ctrl.db))
+	return ctrl
 }
 
 type MessageSendLimiter interface{ RequireLimiter() gin.HandlerFunc }
+
+func (ctrl *ChatController) WithConversationMedia(reader service.ConversationMediaReader) *ChatController {
+	ctrl.media = service.NewConversationMediaService(reader)
+	return ctrl
+}
 
 func (ctrl *ChatController) WithPollCards(reader service.PollCardReader) *ChatController {
 	ctrl.reads.WithPollCards(reader)
@@ -42,19 +56,27 @@ func (ctrl *ChatController) WithPollCards(reader service.PollCardReader) *ChatCo
 func NewChatController(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sendLimiter MessageSendLimiter) *ChatController {
 	reads := repository.NewConversationRepository(db)
 	mutations := repository.NewMutationRepository(db)
+	ctrl := &ChatController{db: db}
 	transaction := func(ctx context.Context, actor, id uuid.UUID, run func(service.ChatWrite) error) error {
 		return mutations.Transaction(ctx, actor, id, func(tx *repository.MutationRepository) error {
-			return run(service.ChatWrite{Conversation: tx.Conversation, Member: tx.Member, Now: tx.Now, Messages: tx, State: tx, Events: tx})
+			write := service.ChatWrite{Conversation: tx.Conversation, Member: tx.Member, Now: tx.Now, Messages: tx, State: tx, Events: tx, Info: tx}
+			if ctrl.newAssets != nil {
+				write.Assets = ctrl.newAssets(tx.TransactionDB())
+			}
+			return run(write)
 		})
 	}
-	return &ChatController{reads: service.NewConversationService(reads), messages: service.NewMessageService(transaction),
-		state: service.NewConversationStateService(transaction), events: service.NewEventReplayService(reads), auth: auth, sendLimiter: sendLimiter}
+	ctrl.reads, ctrl.messages = service.NewConversationService(reads), service.NewMessageService(transaction)
+	ctrl.state, ctrl.events, ctrl.auth, ctrl.sendLimiter = service.NewConversationStateService(transaction), service.NewEventReplayService(reads), auth, sendLimiter
+	return ctrl
 }
 
 func (ctrl *ChatController) RegisterRoutes(router *gin.RouterGroup) {
 	chat := router.Group("/conversations", ctrl.auth.RequireAuth())
 	chat.GET("", ctrl.HandleListConversations())
 	chat.GET("/:conversationId", ctrl.HandleGetConversation())
+	chat.PATCH("/:conversationId", ctrl.HandleUpdateConversation())
+	chat.GET("/:conversationId/media", ctrl.HandleListConversationMedia())
 	chat.GET("/:conversationId/messages", ctrl.HandleListMessages())
 	if ctrl.sendLimiter != nil {
 		chat.POST("/:conversationId/messages", ctrl.sendLimiter.RequireLimiter(), ctrl.HandleCreateMessage())
@@ -73,4 +95,6 @@ var (
 	_ service.MessageStore              = (*repository.MutationRepository)(nil)
 	_ service.UserStateStore            = (*repository.MutationRepository)(nil)
 	_ service.ConversationEventAppender = (*repository.MutationRepository)(nil)
+	_ service.ConversationInfoStore     = (*repository.MutationRepository)(nil)
+	_ service.ConversationMediaReader   = (*repository.MessageAssetRepository)(nil)
 )

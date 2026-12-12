@@ -11,6 +11,7 @@ type ConversationResponse struct {
 	ID                  uuid.UUID       `json:"id"`
 	TripID              uuid.UUID       `json:"tripId"`
 	Name                string          `json:"name"`
+	AvtURL              *string         `json:"avt_url"`
 	MyRole              enum.TripRole   `json:"myRole" swaggertype:"string"`
 	ActiveMemberCount   int64           `json:"activeMemberCount"`
 	UnreadCount         int64           `json:"unreadCount"`

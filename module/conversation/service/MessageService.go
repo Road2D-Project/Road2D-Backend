@@ -31,8 +31,15 @@ func validMessageText(text string) (string, error) {
 
 func (s *MessageService) CreateMessage(ctx context.Context, actor, conversationID uuid.UUID, req request.CreateMessageRequest) (*response.MessageResponse, bool, error) {
 	text, err := validMessageText(req.Text)
-	if err != nil || req.ClientMessageID == uuid.Nil || (req.ReplyToMessageID != nil && *req.ReplyToMessageID == uuid.Nil) {
+	if (err != nil && !(strings.TrimSpace(req.Text) == "" && len(req.AssetIDs) > 0)) || req.ClientMessageID == uuid.Nil || (req.ReplyToMessageID != nil && *req.ReplyToMessageID == uuid.Nil) || len(req.AssetIDs) > 6 {
 		return nil, false, ErrInvalidInput
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, id := range req.AssetIDs {
+		if id == uuid.Nil || seen[id] {
+			return nil, false, ErrInvalidInput
+		}
+		seen[id] = true
 	}
 	req.Text = text
 	body, err := json.Marshal(struct {
@@ -41,6 +48,16 @@ func (s *MessageService) CreateMessage(ctx context.Context, actor, conversationI
 	}{text, req.ReplyToMessageID})
 	if err != nil {
 		return nil, false, err
+	}
+	// Keep legacy text-only retry hashes unchanged.
+	if len(req.AssetIDs) > 0 {
+		body, err = json.Marshal(struct {
+			Content  json.RawMessage
+			AssetIDs []uuid.UUID
+		}{body, req.AssetIDs})
+		if err != nil {
+			return nil, false, err
+		}
 	}
 	hash := sha256.Sum256(body)
 	requestHash := hex.EncodeToString(hash[:])
@@ -57,6 +74,15 @@ func (s *MessageService) CreateMessage(ctx context.Context, actor, conversationI
 				return ErrIdempotencyConflict
 			}
 			result = messageResponse(*previous)
+			if previous.DeletedAt == nil && tx.Assets != nil {
+				assets, err := tx.Assets.ReadMessageAssets(ctx, actor, conversationID, []uuid.UUID{previous.ID})
+				if err != nil {
+					return err
+				}
+				if len(assets[previous.ID]) > 0 {
+					result.Assets = assets[previous.ID]
+				}
+			}
 			return nil
 		}
 		if req.ReplyToMessageID != nil {
@@ -67,14 +93,35 @@ func (s *MessageService) CreateMessage(ctx context.Context, actor, conversationI
 		msg := &model.Message{ConversationID: conversationID, SenderID: &actor, Seq: tx.Conversation.NextMessageSeq,
 			Kind: enum.MessageKindText, Text: &text, ReplyToMessageID: req.ReplyToMessageID, ClientMessageID: &req.ClientMessageID, RequestHash: requestHash, Revision: 1}
 		msg.CreatedAt, msg.UpdatedAt = tx.Now, tx.Now
+		if len(req.AssetIDs) > 0 {
+			msg.Kind = enum.MessageKindMedia
+			if text == "" {
+				msg.Text = nil
+			}
+		}
 		if err := tx.Messages.InsertMessage(ctx, msg); err != nil {
 			return err
+		}
+		if len(req.AssetIDs) > 0 {
+			if tx.Assets == nil {
+				return ErrConflict
+			}
+			if err := tx.Assets.ClaimMessageAssets(ctx, actor, conversationID, msg.ID, req.AssetIDs); err != nil {
+				return err
+			}
 		}
 		tx.Conversation.NextMessageSeq++
 		if err := tx.Events.AppendEvent(ctx, model.EventMessageCreated, msg.ID, nil, messageEvent(msg)); err != nil {
 			return err
 		}
 		result, created = messageResponse(*msg), true
+		if len(req.AssetIDs) > 0 {
+			assets, err := tx.Assets.ReadMessageAssets(ctx, actor, conversationID, []uuid.UUID{msg.ID})
+			if err != nil {
+				return err
+			}
+			result.Assets = assets[msg.ID]
+		}
 		return nil
 	})
 	if err != nil {
@@ -97,11 +144,18 @@ func (s *MessageService) UpdateMessage(ctx context.Context, actor, conversationI
 		if msg.SenderID == nil || *msg.SenderID != actor {
 			return ErrForbidden
 		}
-		if msg.DeletedAt != nil || msg.Kind != enum.MessageKindText || msg.Revision != req.ExpectedRevision {
+		if msg.DeletedAt != nil || (msg.Kind != enum.MessageKindText && msg.Kind != enum.MessageKindMedia) || msg.Revision != req.ExpectedRevision {
 			return ErrConflict
 		}
 		if msg.Text != nil && *msg.Text == text {
 			result = messageResponse(*msg)
+			if tx.Assets != nil && msg.Kind == enum.MessageKindMedia {
+				assets, err := tx.Assets.ReadMessageAssets(ctx, actor, conversationID, []uuid.UUID{id})
+				if err != nil {
+					return err
+				}
+				result.Assets = assets[id]
+			}
 			return nil
 		}
 		msg.Text, msg.EditedAt, msg.Revision = &text, &tx.Now, msg.Revision+1
@@ -112,6 +166,13 @@ func (s *MessageService) UpdateMessage(ctx context.Context, actor, conversationI
 			return err
 		}
 		result = messageResponse(*msg)
+		if tx.Assets != nil && msg.Kind == enum.MessageKindMedia {
+			assets, err := tx.Assets.ReadMessageAssets(ctx, actor, conversationID, []uuid.UUID{id})
+			if err != nil {
+				return err
+			}
+			result.Assets = assets[id]
+		}
 		return nil
 	})
 	if err != nil {
@@ -129,11 +190,19 @@ func (s *MessageService) DeleteMessage(ctx context.Context, actor, conversationI
 		if (msg.SenderID == nil || *msg.SenderID != actor) && !tx.Member.Role.CanManageMembers() {
 			return ErrForbidden
 		}
-		if msg.Kind != enum.MessageKindText {
+		if msg.Kind != enum.MessageKindText && msg.Kind != enum.MessageKindMedia {
 			return ErrConflict
 		}
 		if msg.DeletedAt != nil {
 			return nil
+		}
+		if msg.Kind == enum.MessageKindMedia {
+			if tx.Assets == nil {
+				return ErrConflict
+			}
+			if err := tx.Assets.RemoveMessageAssets(ctx, id); err != nil {
+				return err
+			}
 		}
 		msg.Text, msg.DeletedAt, msg.Revision = nil, &tx.Now, msg.Revision+1
 		if err := tx.Messages.SaveMessage(ctx, msg); err != nil {

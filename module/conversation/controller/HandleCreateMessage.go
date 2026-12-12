@@ -6,8 +6,9 @@ import (
 	"net/http"
 )
 
-// HandleCreateMessage persists a text message and outbox event atomically.
-// @Summary Send text message
+// HandleCreateMessage persists text/media, attachment claims and outbox atomically.
+// @Summary Send a text or media message
+// @Description Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 40,000,000 bytes. Retry unchanged clientMessageId safely.
 // @Tags chat
 // @Accept json
 // @Produce json
@@ -15,7 +16,7 @@ import (
 // @Param conversationId path string true "Conversation UUID"
 // @Param body body request.CreateMessageRequest true "Client UUID, text and optional reply"
 // @Success 201,200 {object} response.MessageResponse
-// @Failure 400,401,404,409,413,429,503 {object} share.ErrorResponse
+// @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
 // @Router /conversations/{conversationId}/messages [post]
 func (ctrl *ChatController) HandleCreateMessage() gin.HandlerFunc {
 	return func(c *gin.Context) {

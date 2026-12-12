@@ -21,8 +21,9 @@ type ConversationReader interface {
 }
 
 type ConversationService struct {
-	reads     ConversationReader
-	pollCards PollCardReader
+	reads         ConversationReader
+	pollCards     PollCardReader
+	messageAssets MessageAssets
 }
 
 func NewConversationService(reads ConversationReader) *ConversationService {
@@ -101,6 +102,23 @@ func (s *ConversationService) ListMessages(ctx context.Context, actor, id uuid.U
 	for _, row := range rows {
 		out.Messages = append(out.Messages, messageResponse(row))
 	}
+	if s.messageAssets != nil {
+		var ids []uuid.UUID
+		for _, row := range rows {
+			if row.DeletedAt == nil && row.Kind.String() == "media" {
+				ids = append(ids, row.ID)
+			}
+		}
+		assets, err := s.messageAssets.ReadMessageAssets(ctx, actor, id, ids)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out.Messages {
+			if len(assets[out.Messages[i].ID]) > 0 {
+				out.Messages[i].Assets = assets[out.Messages[i].ID]
+			}
+		}
+	}
 	if s.pollCards != nil {
 		var ids []uuid.UUID
 		for _, row := range rows {
@@ -122,7 +140,7 @@ func (s *ConversationService) ListMessages(ctx context.Context, actor, id uuid.U
 }
 
 func conversationResponse(row repository.ConversationRow) response.ConversationResponse {
-	out := response.ConversationResponse{ID: row.ID, TripID: row.TripID, Name: row.Name, MyRole: row.MyRole,
+	out := response.ConversationResponse{ID: row.ID, TripID: row.TripID, Name: row.Name, AvtURL: row.AvtURL, MyRole: row.MyRole,
 		ActiveMemberCount: row.ActiveMemberCount, UnreadCount: row.UnreadCount, LastReadSeq: row.LastReadSeq,
 		LastMessageSeq: row.LastMessageSeq, LastMessageID: row.LastMessageID, LastMessageRevision: row.LastMessageRevision,
 		LastActivityAt: row.LastActivityAt, SummaryVersion: row.SummaryVersion, MutedUntil: row.MutedUntil}

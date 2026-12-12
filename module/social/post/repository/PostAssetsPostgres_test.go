@@ -60,7 +60,9 @@ func postMediaService(t *testing.T, db *gorm.DB) *service.PostService {
 func confirmedPostAsset(t *testing.T, db *gorm.DB, actor uuid.UUID) uuid.UUID {
 	t.Helper()
 	id := uuid.New()
-	row := assetModel.MediaAsset{Base: utils.Base{ID: id}, UploaderId: &actor, ObjectPath: "POST/" + id.String() + ".png", AssetName: "photo.png", ContentType: "image/png", SizeBytes: 331, Status: enum.CONFIRMED}
+	row := assetModel.MediaAsset{Base: utils.Base{ID: id}, UploaderId: &actor, ObjectPath: "final/" + id.String() + ".png", AssetName: "photo.png", ContentType: "image/png", SizeBytes: 331, Status: enum.READY}
+	now := time.Now().UTC()
+	row.InspectedAt = &now
 	if err := db.Create(&row).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +152,7 @@ func TestPostAssetsAreAtomicOrderedAndInheritedFromParent(t *testing.T) {
 		t.Fatalf("empty post: %v", err)
 	}
 	row = assetModel.MediaAsset{}
-	if err := db.First(&row, "id = ?", first).Error; err != nil || row.Status != enum.CONFIRMED {
+	if err := db.First(&row, "id = ?", first).Error; err != nil || row.Status != enum.READY {
 		t.Fatalf("failed edit retired asset: %v", err)
 	}
 	// Reorder retained assets without reclaiming, then detach exactly one.

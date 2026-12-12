@@ -108,10 +108,10 @@ the post; a failed claim rolls back everything. An identical creation retry does
 not claim twice. PATCH `assetIds` replaces the whole list; omit it to preserve
 attachments. Reordering retained assets is allowed. Removed assets cannot be
 reused and are queued for deletion. Comment/reply media uses the same lifecycle;
-Message attachment integration remains a later increment. No Social notification worker is introduced.
+Conversation also integrates Message attachments through its own consumer adapter. No Social notification worker is introduced.
 
 Comments/replies still require nonempty text, with optional ordered `assetIds`
-(up to six confirmed owned images/videos). Their responses include `assets`
+(up to six READY owned images/videos, at most 40,000,000 combined bytes). Their responses include `assets`
 using the same media projection as Posts. Comment PATCH accepts `body`, `assetIds`,
 or both plus `expectedRevision`; omit a field to preserve it, use `assetIds: []`
 to detach all, and never send null. Only the comment author can edit; the Post
@@ -125,8 +125,9 @@ contentType, sizeBytes, position}]`, with `[]` when empty. Metadata is loaded in
 batches in the same visibility-filtered read snapshot; signing is local.
 
 Use POST `/v1/assets/upload`, PUT the raw file to the returned URL with the supplied
-headers, then POST `/v1/assets/:assetId/confirm`. Pass the returned asset UUID to
-Post creation/editing. The upload response currently names this field `AssetId`.
+headers, then POST `/v1/assets/:assetId/confirm`. Confirmation returns 202 while
+byte inspection runs; poll GET by ID until READY before Post creation/editing.
+The upload response currently names its UUID field `AssetId`.
 `referenceId`, `orderInStorage` and `uploaderId` in upload input are ignored; only
 the authenticated identity and the parent transaction establish ownership/order.
 `access_support` selects a storage prefix, never a permission.
@@ -149,16 +150,17 @@ while Asset's claim, metadata and deletion lifecycle can be reused by other cont
 The current API process starts an Asset cleanup worker unconditionally.
 Post detach/delete records DELETING plus `cleanup_after` atomically; the
 worker deletes the exact stored key outside the transaction and marks DELETED.
-Failures retry after five minutes. Unbound pending/confirmed uploads expire after
+Failures retry after five minutes. Unbound uploads in nondeleted lifecycle states expire after
 24 hours. Claims and expiry contend on row locks. Cleanup waits until the signed
 PUT expires plus one hour for in-flight uploads; direct deletes get a final sweep
 after that window. Keep an R2 lifecycle policy as a backstop for unusually long
 in-flight uploads. Legacy reference-bearing/pathless rows need manual reconciliation.
 
-GET URLs currently live for one hour. Changing audience/follow state blocks new
+Asset GET URLs live for five minutes. Changing audience/follow state blocks new
 URLs immediately; already issued URLs remain valid until expiry or object deletion.
-Confirmation checks object metadata, not decoded bytes. A signed PUT is reusable
-until expiry; immutable final-key promotion and byte inspection are separate work.
+Confirmation queues inspection of a server-only final copy. A signed staging PUT
+remains reusable until expiry but cannot replace inspected final bytes. Processing,
+rejection, quotas and staging/orphan cleanup belong to [Asset](../asset/README.md).
 
 
 ## Algorithms and Business Rules
@@ -266,7 +268,7 @@ The composition root supplies the configured JWT secret for signed cursor deriva
 
 ## Limitations
 
-The historical 40,000,000-byte combined Post media limit and aggregate upload quotas are not enforced by the current adapter. Confirmation is metadata-only and signed URLs remain bearer capabilities. There is no inbox notification implementation, friendship-based audience, deep reply nesting or alternative reaction kind. Historical proposals are context rather than guarantees.
+The adapter enforces 40,000,000 combined media bytes; Asset owns upload quotas and inspection. Signed URLs remain bearer capabilities until expiry/deletion. There is no inbox notification implementation, friendship-based audience, deep reply nesting or alternative reaction kind. Historical proposals are context rather than guarantees.
 
 ## References
 

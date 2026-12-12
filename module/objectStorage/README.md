@@ -10,7 +10,7 @@ Namespace is a logical key prefix. Object path is a permanent logical key within
 
 ## Design
 
-`Client` validates key construction, applies per-file policy, signs PUT/GET, performs HEAD and deletes exact paths. `MediaService` and `ImageService` support feature-specific ownership/confirmation. Asset supplies its own persistent lifecycle. Bucket setup, signed headers, CORS and avatar/cover workflow remain canonical in [R2 media](../../docs/operations/r2-media.md).
+`Client` validates keys, applies per-file policy, signs PUT/GET, performs HEAD, copies/downloads objects for server-side inspection and deletes exact paths. `MediaService` and `ImageService` support feature-specific ownership/confirmation. Asset supplies its persistent lifecycle. Bucket setup, headers, CORS and avatar/cover workflow remain canonical in [R2 media](../../docs/operations/r2-media.md).
 
 ## Workflows
 
@@ -18,15 +18,15 @@ A caller reserves a path and requests a signed PUT; the browser uploads raw byte
 
 ## API Reference
 
-This package exposes Go capabilities rather than HTTP routes: `SignUpload`, `ValidateSignedUpload`, `HeadObject`, `DownloadURL`, `Delete`. Feature controllers own HTTP authorization and request DTOs.
+This package exposes Go capabilities rather than HTTP routes: `SignUpload`, `ValidateSignedUpload`, `HeadObject`, `CopyObject`, `OpenObject`, `DownloadURL`, `Delete`. Feature controllers own HTTP authorization and DTOs. Copy/Open use server credentials; clients never receive a PUT URL for the final key.
 
 ## Integration
 
-Authentication and Trip use image-only workflows. Asset uses shared media policy and supplies Post/Comment lifecycle through Social's adapter. There is no current copy-to-final-key/inspection pipeline.
+Authentication and Trip retain image-only metadata confirmation. Asset uses shared media policy for Post/Comment/Message and owns the staging-to-final inspection pipeline. This low-level package does not itself inspect bytes or decide READY state.
 
 ## Consistency and Reliability
 
-Object operations are not atomic with PostgreSQL. Content transactions persist deletion intent; the Asset worker handles external deletion afterward. PUT URLs last 15 minutes; GET URLs last one hour. Changing parent permissions only blocks subsequent signing.
+Object operations are not atomic with PostgreSQL. Content transactions persist deletion intent; Asset workers handle external work afterward. PUT URLs last 15 minutes. GET URLs last five minutes in the `asset` namespace and one hour for avatar/Trip. Changing parent permissions only blocks subsequent signing.
 
 ## Configuration
 
@@ -34,7 +34,7 @@ See [R2 setup](../../docs/operations/r2-media.md) and [environment template](../
 
 ## Limitations
 
-MIME is metadata, not codec/byte verification. Presigned PUTs remain reusable until expiry. Accepted audio types in this adapter do not imply Message attachment support.
+MIME here is metadata, not byte verification. Presigned staging PUTs remain reusable until expiry; Asset inspects a separate final copy before publishing. Avatar/Trip workflows retain their current metadata-only checks.
 
 ## References
 

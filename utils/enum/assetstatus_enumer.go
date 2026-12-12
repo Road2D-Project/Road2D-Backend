@@ -9,11 +9,11 @@ import (
 	"strings"
 )
 
-const _AssetStatusName = "PENDINGCONFIRMEDDELETINGDELETED"
+const _AssetStatusName = "PENDINGCONFIRMEDDELETINGDELETEDPROCESSINGREADYREJECTED"
 
-var _AssetStatusIndex = [...]uint8{0, 7, 16, 24, 31}
+var _AssetStatusIndex = [...]uint8{0, 7, 16, 24, 31, 41, 46, 54}
 
-const _AssetStatusLowerName = "pendingconfirmeddeletingdeleted"
+const _AssetStatusLowerName = "pendingconfirmeddeletingdeletedprocessingreadyrejected"
 
 func (i AssetStatus) String() string {
 	if i < 0 || i >= AssetStatus(len(_AssetStatusIndex)-1) {
@@ -30,9 +30,12 @@ func _AssetStatusNoOp() {
 	_ = x[CONFIRMED-(1)]
 	_ = x[DELETING-(2)]
 	_ = x[DELETED-(3)]
+	_ = x[PROCESSING-(4)]
+	_ = x[READY-(5)]
+	_ = x[REJECTED-(6)]
 }
 
-var _AssetStatusValues = []AssetStatus{PENDING, CONFIRMED, DELETING, DELETED}
+var _AssetStatusValues = []AssetStatus{PENDING, CONFIRMED, DELETING, DELETED, PROCESSING, READY, REJECTED}
 
 var _AssetStatusNameToValueMap = map[string]AssetStatus{
 	_AssetStatusName[0:7]:        PENDING,
@@ -43,6 +46,12 @@ var _AssetStatusNameToValueMap = map[string]AssetStatus{
 	_AssetStatusLowerName[16:24]: DELETING,
 	_AssetStatusName[24:31]:      DELETED,
 	_AssetStatusLowerName[24:31]: DELETED,
+	_AssetStatusName[31:41]:      PROCESSING,
+	_AssetStatusLowerName[31:41]: PROCESSING,
+	_AssetStatusName[41:46]:      READY,
+	_AssetStatusLowerName[41:46]: READY,
+	_AssetStatusName[46:54]:      REJECTED,
+	_AssetStatusLowerName[46:54]: REJECTED,
 }
 
 var _AssetStatusNames = []string{
@@ -50,6 +59,9 @@ var _AssetStatusNames = []string{
 	_AssetStatusName[7:16],
 	_AssetStatusName[16:24],
 	_AssetStatusName[24:31],
+	_AssetStatusName[31:41],
+	_AssetStatusName[41:46],
+	_AssetStatusName[46:54],
 }
 
 // AssetStatusString retrieves an enum value from the enum constants string name.

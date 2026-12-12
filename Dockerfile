@@ -9,6 +9,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o /Road-To-Destination-BE .
 
 # Dùng alpine để chép các file binary đã build ở stage trên
 FROM alpine:3.20
+RUN apk add --no-cache ca-certificates ffmpeg
 WORKDIR /app
 COPY --from=build /Road-To-Destination-BE /app/Road-To-Destination-BE
 COPY --from=build /app/docs /app/docs

@@ -42,6 +42,8 @@ func ApplyAfterModels(db *gorm.DB) error {
 		{Name: "V14_AddSocialFoundation", Run: V14_AddSocialFoundation},
 		{Name: "V15_AddPostAssets", Run: V15_AddPostAssets},
 		{Name: "V16_AddTextPolls", Run: V16_AddTextPolls},
+		{Name: "V17_AddMessageAttachments", Run: V17_AddMessageAttachments},
+		{Name: "V18_AddAssetProcessing", Run: V18_AddAssetProcessing},
 	})
 }
 

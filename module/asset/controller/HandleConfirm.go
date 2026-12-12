@@ -5,19 +5,22 @@ import (
 	"Road-To-Destination-BE/module/asset/repository"
 	"Road-To-Destination-BE/module/asset/service"
 	"Road-To-Destination-BE/module/share"
+	"Road-To-Destination-BE/utils/enum"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
-// HandleConfirm verifies uploader ownership and uploaded metadata before changing state.
+// HandleConfirm queues byte inspection; only READY assets can be attached or viewed.
 // @Summary Confirm an owned asset upload
+// @Description Returns PROCESSING while inspection runs. Poll GET /assets/{assetsId} until READY or REJECTED.
 // @Tags asset
 // @Produce json
 // @Security BearerAuth
 // @Param assetsId path string true "Asset UUID" format(uuid)
-// @Success 200 {string} string "Confirmed asset UUID"
+// @Success 200 {object} response.AssetResponse "Already READY"
+// @Success 202 {object} response.AssetResponse "Queued for inspection"
 // @Failure 400,401,404,409,413,503 {object} share.ErrorResponse
 // @Router /assets/{assetsId}/confirm [post]
 func (m *MediaAssetController) HandleConfirm() gin.HandlerFunc {
@@ -34,16 +37,26 @@ func (m *MediaAssetController) HandleConfirm() gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, share.NewError(http.StatusBadRequest, "invalid asset ID"))
 			return
 		}
-		confirm, err := m.getMediaService().Confirm(c.Request.Context(), user.ID, assetId)
+		svc := m.getMediaService()
+		_, err = svc.Confirm(c.Request.Context(), user.ID, assetId)
 		if err != nil {
 			mapAssetError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, confirm)
+		view, err := svc.GetAsset(c.Request.Context(), user.ID, assetId)
+		if err != nil {
+			mapAssetError(c, err)
+			return
+		}
+		status := http.StatusAccepted
+		if view.Status == enum.READY {
+			status = http.StatusOK
+		}
+		c.JSON(status, view)
 	}
 }
 func (m *MediaAssetController) getMediaService() *service.AssetMediaService {
 	repo := repository.NewAssetRepository(m.db)
-	svc := service.NewAssetMediaService(repo, m.storageClient).WithAttachmentReads(m.attachmentReads)
+	svc := service.NewAssetMediaService(repo, m.storageClient).WithAttachmentReads(m.attachmentReads).WithMessageUploads(m.messageUploads)
 	return svc
 }

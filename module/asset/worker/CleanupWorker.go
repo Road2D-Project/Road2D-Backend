@@ -42,7 +42,11 @@ func (w *CleanupWorker) Sweep(ctx context.Context, now time.Time) error {
 		if row.ObjectPath == "" {
 			continue
 		}
-		if err := w.storage.Delete(ctx, service.ASSET_NAMESPACE, []string{row.ObjectPath}); err != nil {
+		paths := []string{row.ObjectPath}
+		if row.StagingPath != "" && row.StagingPath != row.ObjectPath {
+			paths = append(paths, row.StagingPath)
+		}
+		if err := w.storage.Delete(ctx, service.ASSET_NAMESPACE, paths); err != nil {
 			if retryErr := w.records.RetryAssetCleanup(ctx, row.ID, now.Add(5*time.Minute)); retryErr != nil {
 				return retryErr
 			}
@@ -51,6 +55,23 @@ func (w *CleanupWorker) Sweep(ctx context.Context, now time.Time) error {
 		}
 		if err := w.records.CompleteAssetCleanup(ctx, row.ID); err != nil {
 			return err
+		}
+	}
+	if extra, ok := w.records.(ExtraCleanupRecords); ok {
+		objects, err := extra.ListExtraCleanup(ctx, now)
+		if err != nil {
+			return err
+		}
+		for _, object := range objects {
+			if err := w.storage.Delete(ctx, service.ASSET_NAMESPACE, []string{object.Path}); err != nil {
+				if retry := extra.RetryExtraCleanup(ctx, object.ID, object.Staging, now.Add(5*time.Minute)); retry != nil {
+					return retry
+				}
+				continue
+			}
+			if err := extra.CompleteExtraCleanup(ctx, object.ID, object.Staging, now); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

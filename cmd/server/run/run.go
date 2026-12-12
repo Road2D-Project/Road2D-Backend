@@ -16,14 +16,18 @@ import (
 	"time"
 
 	"Road-To-Destination-BE/middleware"
+	assetAccess "Road-To-Destination-BE/module/asset/access"
 	assetController "Road-To-Destination-BE/module/asset/controller"
+	assetInspection "Road-To-Destination-BE/module/asset/inspection"
 	assetRepository "Road-To-Destination-BE/module/asset/repository"
+	assetService "Road-To-Destination-BE/module/asset/service"
 	assetWorker "Road-To-Destination-BE/module/asset/worker"
 	authenController "Road-To-Destination-BE/module/authentication/controller"
 	authenRepo "Road-To-Destination-BE/module/authentication/repository"
 	authenService "Road-To-Destination-BE/module/authentication/service"
 	"Road-To-Destination-BE/module/chatting"
 	chattingController "Road-To-Destination-BE/module/chatting/controller"
+	conversationAccess "Road-To-Destination-BE/module/conversation/access"
 	conversationController "Road-To-Destination-BE/module/conversation/controller"
 	conversationIntegration "Road-To-Destination-BE/module/conversation/integration"
 	conversationRepository "Road-To-Destination-BE/module/conversation/repository"
@@ -47,6 +51,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // Wire dependencies
@@ -185,10 +190,14 @@ func Run() error {
 	}()
 	mediaStorage := objectStorage.NewClient()
 	assetCleanup := assetWorker.NewCleanupWorker(assetRepository.NewAssetRepository(dbConfig.GetDatabase()), mediaStorage)
-	// Asset cleanup runs independently of the chat/tracking outbox flag.
+	// All durable workers run by default; there is no outbox mode switch.
 	assetCleanupDone := make(chan struct{})
 	go func() { defer close(assetCleanupDone); assetCleanup.Run(workerCtx) }()
 	defer func() { stopWorkers(); <-assetCleanupDone }()
+	assetProcessing := assetWorker.NewProcessingWorker(assetRepository.NewAssetRepository(dbConfig.GetDatabase()), mediaStorage, assetInspection.NewMediaInspector())
+	assetProcessingDone := make(chan struct{})
+	go func() { defer close(assetProcessingDone); assetProcessing.Run(workerCtx) }()
+	defer func() { stopWorkers(); <-assetProcessingDone }()
 	pollDeadlineDone := make(chan struct{})
 	go func() { defer close(pollDeadlineDone); pollModule.RunDeadlines(workerCtx) }()
 	defer func() { stopWorkers(); <-pollDeadlineDone }()
@@ -196,17 +205,25 @@ func Run() error {
 	if err != nil {
 		return err
 	}
+	messageAuthorizer := conversationAccess.NewAssetAuthorizer(dbConfig.GetDatabase())
+	newMessageMedia := func(bound *gorm.DB) conversationRepository.MessageMediaStore {
+		return conversationIntegration.NewAssetMediaAdapter(assetAccess.NewContentAssets(bound), mediaStorage)
+	}
+	newMessageAssets := func(tx *gorm.DB) conversationService.MessageAssets {
+		return conversationRepository.NewMessageAssetRepository(tx, newMessageMedia)
+	}
 	routerRegistrars := []share.RouterRegistrar{
 		pollModule,
 		socialModule,
 		chattingCtrl,
-		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithPollCards(pollCards),
+		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithPollCards(pollCards).WithMessageAssets(newMessageAssets).
+			WithConversationMedia(conversationRepository.NewMessageAssetRepository(dbConfig.GetDatabase(), newMessageMedia)),
 		authenController.NewAuthenticationController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
 		friendController.NewFriendController(dbConfig.GetDatabase(), authMw),
 		groupController.NewGroupController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw),
 		tripController.NewTripController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw, responseCacheMw, goongClient, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
 		realtimeController.NewLobbyController(authMw, hub, activeTripMemberAuthorizer{db: dbConfig.GetDatabase()}),
-		assetController.NewAssetMediaController(mediaStorage, authMw, dbConfig.GetDatabase()).WithAttachmentReads(social.NewAssetReadAuthorizer(dbConfig.GetDatabase())),
+		assetController.NewAssetMediaController(mediaStorage, authMw, dbConfig.GetDatabase()).WithAttachmentReads(assetService.AttachmentAuthorizers{social.NewAssetReadAuthorizer(dbConfig.GetDatabase()), messageAuthorizer}).WithMessageUploads(messageAuthorizer),
 	}
 	for _, r := range routerRegistrars {
 		r.RegisterRoutes(v1)

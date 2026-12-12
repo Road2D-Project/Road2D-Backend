@@ -154,7 +154,7 @@ and removes the user's transient state. Typing is never stored in the outbox.
 ## Committed events
 
 Conversation rooms receive `chat.messageCreated`, `chat.messageUpdated`,
-`chat.messageDeleted`, `chat.readUpdated` and `chat.preferencesUpdated`.
+`chat.messageDeleted`, `chat.readUpdated`, `chat.preferencesUpdated` and `chat.conversationInfoUpdated`.
 The payload matches REST replay: `eventId`, `type`, `conversationId`, `eventSeq`,
 `payload` and `createdTime`. Message payloads identify message IDs, sequences
 and revisions; fetch authorized REST detail for content. Read/preferences events
@@ -203,4 +203,4 @@ WebSocket; the docs UI's ordinary HTTP request does not perform an upgrade.
 
 ## Poll invalidations
 
-Poll publication emits `chat.messageCreated` with `pollId`. Subsequent `poll.updated`, `poll.closed` and `poll.cancelled` events use the existing conversation delivery/replay path. Clients fetch the authorized current Poll state; these invalidations contain identifiers/revisions rather than options or counts. HTTP history now includes a batched Poll card projection. [Conversation](../../module/conversation/README.md) owns REST/history; [Poll](../../module/poll/README.md) owns ballots and deadlines. Message attachment support remains unimplemented.
+Poll publication emits `chat.messageCreated` with `pollId`. Subsequent `poll.updated`, `poll.closed` and `poll.cancelled` events use the existing conversation delivery/replay path. Clients fetch authorized current Poll state; invalidations contain identifiers/revisions rather than options or counts. HTTP history includes batched Poll cards and authorized Message `assets` with fresh URLs. Media uses existing message events; no signed URLs are embedded in durable invalidation payloads. [Conversation](../../module/conversation/README.md) owns REST/history and media claims; [Poll](../../module/poll/README.md) owns ballots/deadlines; [Asset](../../module/asset/README.md) owns inspection and cleanup.

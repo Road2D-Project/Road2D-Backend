@@ -122,9 +122,16 @@ from the transaction/snapshot handle supplied to each factory.
 For media, Social's relation repositories consume `ContentAssetStore` through
 `AssetAdapter`; Asset's `access/ContentAssets` retains ownership/status/claim checks.
 The read direction is reversed when Asset signs a claimed attachment:
-Asset consumes `AttachmentReadAuthorizer`, and the server injects Social's
-`AssetReadAuthorizer`. Trusted relation rows and parent visibility determine access;
+Asset consumes `AttachmentReadAuthorizer`, and the server injects a composite of
+Social's `AssetReadAuthorizer` and Conversation's `AssetAuthorizer`. Trusted relation rows and parent visibility determine access;
 client `referenceId` or namespace values do not become authorization grants.
+
+Conversation similarly defines `service/MessageAssets`; its `AssetMediaAdapter`
+consumes Asset's facade rather than importing Asset tables into Message logic.
+Asset consumes `MessageUploadAuthorizer` to validate Conversation reservations.
+These opposite read/write directions use narrow injected interfaces, with no
+service import cycle. Claims require READY; processing and final-key ownership
+remain inside Asset. See [Asset](../../module/asset/README.md) for lifecycle rules.
 
 ## Worker contracts and process ownership
 
@@ -132,7 +139,9 @@ A worker is an orchestrator, not automatically an executable. Poll's
 `DeadlineWorker` consumes `DeadlineReader` and `ExpiredPollCloser`; the module
 constructor supplies its repository and service. Asset's `CleanupWorker` consumes
 `CleanupRecords` and `ObjectDeleter`; the server supplies its repository and storage
-client. Neither worker needs Gin or a live room.
+client. Asset's `ProcessingWorker` consumes `ProcessingRecords`, `ProcessingStorage`
+and `MediaInspector`; the server injects the Asset repository, shared R2 client and
+inspection implementation. These workers need neither Gin nor a live room.
 
 The process that starts a runner owns its context and shutdown wait. Database
 state/leases preserve pending work where implemented; a goroutine alone provides

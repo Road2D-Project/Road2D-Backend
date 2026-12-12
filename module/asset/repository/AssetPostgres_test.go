@@ -44,7 +44,7 @@ func TestAssetRepositoryRejectsMissingAndForeignConfirmAndPersistsPath(t *testin
 		}
 	}
 	stored, err = repo.FindOwnedAsset(t.Context(), actor, *assetID)
-	if err != nil || stored.Status != enum.CONFIRMED {
+	if err != nil || stored.Status != enum.PROCESSING {
 		t.Fatalf("confirmation did not persist: %+v %v", stored, err)
 	}
 }

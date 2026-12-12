@@ -21,6 +21,42 @@ type assetRecords struct {
 	completeErr error
 }
 
+type messageScopePolicy struct{ err error }
+
+func (p *messageScopePolicy) AuthorizeMessageUpload(context.Context, uuid.UUID, uuid.UUID) error {
+	return p.err
+}
+func TestMessageUploadRequiresConversationAndCurrentMembership(t *testing.T) {
+	actor, conversation := uuid.New(), uuid.New()
+	records, storage := &assetRecords{}, &assetStorage{}
+	policy := &messageScopePolicy{}
+	svc := service.NewAssetMediaService(records, storage).WithMessageUploads(policy)
+	in := uploadInput()
+	support := enum.MESSAGE
+	in.AccessSupport = &support
+	if _, err := svc.CreatePendingAsset(t.Context(), actor, in); !errors.Is(err, service.ErrInvalidInput) {
+		t.Fatalf("unscoped upload: %v", err)
+	}
+	in.ConversationID = &conversation
+	policy.err = service.ErrAssetNotFound
+	if _, err := svc.CreatePendingAsset(t.Context(), actor, in); !errors.Is(err, service.ErrAssetNotFound) {
+		t.Fatalf("unauthorized upload: %v", err)
+	}
+	policy.err = nil
+	out, err := svc.CreatePendingAsset(t.Context(), actor, in)
+	if err != nil || records.row.ReservedConversationID == nil || *records.row.ReservedConversationID != conversation {
+		t.Fatalf("reservation: %v", err)
+	}
+	policy.err = service.ErrAssetNotFound
+	if _, err := svc.Confirm(t.Context(), actor, out.AssetId); !errors.Is(err, service.ErrAssetNotFound) || storage.headCalls != 0 {
+		t.Fatalf("lost membership confirm: %v", err)
+	}
+	records.row.Status = enum.READY
+	if _, err := svc.GetAsset(t.Context(), actor, out.AssetId); !errors.Is(err, service.ErrAssetNotFound) || storage.viewCalls != 0 {
+		t.Fatalf("uploader bypass: %v", err)
+	}
+}
+
 type attachmentPolicy struct {
 	err   error
 	calls int
@@ -34,7 +70,7 @@ func (p *attachmentPolicy) AuthorizeAttachmentRead(context.Context, uuid.UUID, u
 func TestAttachedAssetReadsUseParentPolicyIncludingForUploader(t *testing.T) {
 	owner, viewer := uuid.New(), uuid.New()
 	claimed := time.Now()
-	records := &assetRecords{row: &model.MediaAsset{UploaderId: &owner, Status: enum.CONFIRMED, ObjectPath: "POST/photo.png", ClaimedAt: &claimed}}
+	records := &assetRecords{row: &model.MediaAsset{UploaderId: &owner, Status: enum.READY, ObjectPath: "POST/photo.png", ClaimedAt: &claimed}}
 	records.row.ID = uuid.New()
 	storage := &assetStorage{}
 	policy := &attachmentPolicy{err: service.ErrAssetNotFound}
@@ -103,7 +139,7 @@ func (r *assetRecords) FindAsset(_ context.Context, id uuid.UUID) (*model.MediaA
 }
 func (r *assetRecords) ConfirmOwnedAsset(context.Context, uuid.UUID, uuid.UUID) error {
 	r.confirms++
-	r.row.Status = enum.CONFIRMED
+	r.row.Status = enum.PROCESSING
 	return nil
 }
 
@@ -157,7 +193,7 @@ func TestAssetUploadStoresObjectPathAndUsesAuthenticatedUploader(t *testing.T) {
 	if repo.row.UploaderId == nil || *repo.row.UploaderId != actor {
 		t.Fatal("request uploader overrode authenticated identity")
 	}
-	if repo.row.ObjectPath != "COMMENT/"+out.AssetId.String()+".png" || repo.row.ObjectPath != storage.path || repo.row.Url != "" || strings.Contains(repo.row.ObjectPath, "https://") {
+	if repo.row.ObjectPath != "staging/COMMENT/"+out.AssetId.String()+".png" || repo.row.ObjectPath != storage.path || repo.row.Url != "" || strings.Contains(repo.row.ObjectPath, "https://") {
 		t.Fatal("database must store object path, never upload URL")
 	}
 	if out.URL == "" || repo.row.AssetName != "photo.png" {
@@ -236,7 +272,7 @@ func TestAssetConfirmRequiresOwnershipAndMatchingStoredMetadata(t *testing.T) {
 	}
 }
 
-func TestAssetGetSignsOnlyConfirmedOwnedAssetsAndHidesKeys(t *testing.T) {
+func TestAssetGetSignsOnlyReadyOwnedAssetsAndHidesKeys(t *testing.T) {
 	actor := uuid.New()
 	repo, storage := &assetRecords{}, &assetStorage{}
 	svc := service.NewAssetMediaService(repo, storage)
@@ -244,16 +280,19 @@ func TestAssetGetSignsOnlyConfirmedOwnedAssetsAndHidesKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending, err := svc.GetAsset(t.Context(), actor, out.AssetId)
-	if err != nil || pending.URL != "" || storage.viewCalls != 0 {
-		t.Fatal("pending asset exposed a viewing URL")
+	for _, status := range []enum.AssetStatus{enum.PENDING, enum.CONFIRMED, enum.PROCESSING, enum.REJECTED} {
+		repo.row.Status = status
+		pending, err := svc.GetAsset(t.Context(), actor, out.AssetId)
+		if err != nil || pending.URL != "" || pending.URLExpiresAt != nil || storage.viewCalls != 0 {
+			t.Fatalf("%s exposed a viewing URL: %v", status, err)
+		}
 	}
 	if _, err := svc.GetAsset(t.Context(), uuid.New(), out.AssetId); !errors.Is(err, service.ErrAssetNotFound) || storage.viewCalls != 0 {
 		t.Fatal("foreign asset reached signing")
 	}
-	repo.row.Status = enum.CONFIRMED
+	repo.row.Status = enum.READY
 	view, err := svc.GetAsset(t.Context(), actor, out.AssetId)
-	if err != nil || view.URL == "" || view.AssetName != "photo.png" || storage.path != repo.row.ObjectPath {
+	if err != nil || view.URL == "" || view.URLExpiresAt == nil || view.AssetName != "photo.png" || storage.path != repo.row.ObjectPath {
 		t.Fatalf("get: %+v %v", view, err)
 	}
 	storage.viewErr = objectStorage.ErrSignFailed

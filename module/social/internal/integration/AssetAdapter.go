@@ -37,10 +37,20 @@ func (a *AssetAdapter) ClaimMedia(ctx context.Context, actor uuid.UUID, ids []uu
 	if err != nil {
 		return mapAssetError(err)
 	}
+	if len(rows) != len(ids) {
+		return common.ErrConflict
+	}
 	for _, row := range rows {
 		if !strings.HasPrefix(row.ContentType, "image/") && !strings.HasPrefix(row.ContentType, "video/") {
 			return common.ErrInvalidInput
 		}
+	}
+	var total int64
+	for _, row := range rows {
+		if row.SizeBytes <= 0 || row.SizeBytes > 40000000-total {
+			return common.ErrInvalidInput
+		}
+		total += row.SizeBytes
 	}
 	return nil
 }

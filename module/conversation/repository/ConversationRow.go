@@ -11,6 +11,7 @@ import (
 type ConversationRow struct {
 	ID, TripID          uuid.UUID
 	Name                string
+	AvtURL              *string
 	MyRole              enum.TripRole
 	ActiveMemberCount   int64
 	UnreadCount         int64

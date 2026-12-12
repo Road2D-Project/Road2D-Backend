@@ -23,6 +23,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "access_support=message requires conversationId and current active Trip membership. The resulting asset is reserved for that conversation; Post/Comment uploads carry no conversationId.",
                 "produces": [
                     "application/json"
                 ],
@@ -226,6 +227,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Returns PROCESSING while inspection runs. Poll GET /assets/{assetsId} until READY or REJECTED.",
                 "produces": [
                     "application/json"
                 ],
@@ -245,9 +247,15 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Confirmed asset UUID",
+                        "description": "Already READY",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/response.AssetResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "Queued for inspection",
+                        "schema": {
+                            "$ref": "#/definitions/response.AssetResponse"
                         }
                     },
                     "400": {
@@ -907,6 +915,79 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "chat"
+                ],
+                "summary": "Update conversation name or avatar",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Conversation UUID",
+                        "name": "conversationId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Name (1-255 characters), avt_url (HTTP(S) URL, null or empty to clear)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.UpdateConversationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.ConversationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
             }
         },
         "/conversations/{conversationId}/events": {
@@ -973,6 +1054,91 @@ const docTemplate = `{
                         "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/response.ReplayRequiredResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{conversationId}/media": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "chat"
+                ],
+                "summary": "List shared conversation images and videos",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Conversation UUID",
+                        "name": "conversationId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "image",
+                            "video"
+                        ],
+                        "type": "string",
+                        "description": "Media type; omit for both",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sender UUID",
+                        "name": "senderId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Next cursor from previous page; keep filters unchanged",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size, default 30, maximum 100",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.ConversationMediaListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
                         }
                     },
                     "503": {
@@ -1064,6 +1230,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 40,000,000 bytes. Retry unchanged clientMessageId safely.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1073,7 +1240,7 @@ const docTemplate = `{
                 "tags": [
                     "chat"
                 ],
-                "summary": "Send text message",
+                "summary": "Send a text or media message",
                 "parameters": [
                     {
                         "type": "string",
@@ -1113,6 +1280,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -1234,7 +1407,7 @@ const docTemplate = `{
                 "tags": [
                     "chat"
                 ],
-                "summary": "Edit text message",
+                "summary": "Edit message text or media caption",
                 "parameters": [
                     {
                         "type": "string",
@@ -9016,10 +9189,15 @@ const docTemplate = `{
         "request.CreateMessageRequest": {
             "type": "object",
             "required": [
-                "clientMessageId",
-                "text"
+                "clientMessageId"
             ],
             "properties": {
+                "assetIds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "clientMessageId": {
                     "type": "string",
                     "format": "uuid"
@@ -9441,6 +9619,17 @@ const docTemplate = `{
                 }
             }
         },
+        "request.UpdateConversationRequest": {
+            "type": "object",
+            "properties": {
+                "avt_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "request.UpdateDestinationRequest": {
             "type": "object",
             "properties": {
@@ -9624,6 +9813,10 @@ const docTemplate = `{
                 "contentType": {
                     "type": "string"
                 },
+                "conversationId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
                 "sizeBytes": {
                     "type": "integer"
                 }
@@ -9692,6 +9885,9 @@ const docTemplate = `{
                 "createdTime": {
                     "type": "string"
                 },
+                "rejectionReason": {
+                    "type": "string"
+                },
                 "sizeBytes": {
                     "type": "integer"
                 },
@@ -9699,6 +9895,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "url": {
+                    "type": "string"
+                },
+                "urlExpiresAt": {
                     "type": "string"
                 }
             }
@@ -10010,11 +10209,69 @@ const docTemplate = `{
                 }
             }
         },
+        "response.ConversationMedia": {
+            "type": "object",
+            "properties": {
+                "assetId": {
+                    "type": "string"
+                },
+                "assetName": {
+                    "type": "string"
+                },
+                "contentType": {
+                    "type": "string"
+                },
+                "createdTime": {
+                    "type": "string"
+                },
+                "messageId": {
+                    "type": "string"
+                },
+                "messageSeq": {
+                    "type": "integer"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "senderId": {
+                    "type": "string"
+                },
+                "senderUsername": {
+                    "type": "string"
+                },
+                "sizeBytes": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.ConversationMediaListResponse": {
+            "type": "object",
+            "properties": {
+                "hasMore": {
+                    "type": "boolean"
+                },
+                "media": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.ConversationMedia"
+                    }
+                },
+                "nextCursor": {
+                    "type": "string"
+                }
+            }
+        },
         "response.ConversationResponse": {
             "type": "object",
             "properties": {
                 "activeMemberCount": {
                     "type": "integer"
+                },
+                "avt_url": {
+                    "type": "string"
                 },
                 "id": {
                     "type": "string"
@@ -10542,6 +10799,29 @@ const docTemplate = `{
                 }
             }
         },
+        "response.MessageAsset": {
+            "type": "object",
+            "properties": {
+                "assetId": {
+                    "type": "string"
+                },
+                "assetName": {
+                    "type": "string"
+                },
+                "contentType": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "integer"
+                },
+                "sizeBytes": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "response.MessageListResponse": {
             "type": "object",
             "properties": {
@@ -10579,6 +10859,12 @@ const docTemplate = `{
         "response.MessageResponse": {
             "type": "object",
             "properties": {
+                "assets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.MessageAsset"
+                    }
+                },
                 "conversationId": {
                     "type": "string"
                 },
