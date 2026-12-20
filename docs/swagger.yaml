@@ -1329,7 +1329,7 @@ definitions:
       followedAt:
         type: string
       user:
-        $ref: '#/definitions/common.UserProfile'
+        $ref: '#/definitions/response.FollowUserProfile'
     type: object
   response.FollowListResponse:
     properties:
@@ -1347,6 +1347,17 @@ definitions:
       following:
         type: boolean
       userId:
+        type: string
+    type: object
+  response.FollowUserProfile:
+    properties:
+      avatarUrl:
+        type: string
+      displayName:
+        type: string
+      id:
+        type: string
+      username:
         type: string
     type: object
   response.ForgetPasswordResponse:
@@ -7906,6 +7917,11 @@ paths:
         in: query
         name: cursor
         type: string
+      - description: Username or display name fragment (max 100 characters); literal
+          substring
+        in: query
+        name: q
+        type: string
       - default: 20
         description: Page size (1-50)
         in: query
@@ -7967,6 +7983,11 @@ paths:
       - description: Opaque, viewer- and query-scoped cursor
         in: query
         name: cursor
+        type: string
+      - description: Username or display name fragment (max 100 characters); literal
+          substring
+        in: query
+        name: q
         type: string
       - default: 20
         description: Page size (1-50)

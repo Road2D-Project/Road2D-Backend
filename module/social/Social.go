@@ -77,7 +77,7 @@ func NewSocialModule(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sec
 		commentController.NewCommentController(commentService.NewCommentService(comments.Transaction, comments, codec), auth, limiter),
 		reactionController.NewReactionController(reactionService.NewReactionService(reactions), auth, limiter),
 		bookmarkController.NewBookmarkController(bookmarkService.NewBookmarkService(bookmarks, bookmarks, codec), auth, limiter),
-		followController.NewFollowController(followService.NewFollowService(follows, follows, codec), auth, limiter),
+		followController.NewFollowController(followService.NewFollowService(follows, follows, codec).WithAvatarSigner(media), auth, limiter),
 		feedController.NewFeedController(feedService.NewFeedService(feeds, codec), auth),
 	}}, nil
 }

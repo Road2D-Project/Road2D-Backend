@@ -185,6 +185,23 @@ rejection, quotas and staging/orphan cleanup belong to [Asset](../asset/README.m
 
 ## API Reference
 
+`GET /v1/users/:userId/followers` and `GET /v1/users/:userId/following`
+accept optional `q` (at most 100 Unicode characters after trimming). Search is
+a case-insensitive literal substring of username or display name, limited to the
+target user's followers/following; `%`, `_`, and backslash are treated literally.
+Omit `q` or send whitespace for the complete list. Use your own user ID for your
+lists, or another user ID for theirs. No new `/me` alias is required.
+
+Both routes return `{items, hasMore, nextCursor}`. Each item includes
+`user: {id, username, displayName, avatarUrl?}` and `followedAt`; an unset display
+name falls back to username, and avatar URLs are freshly signed. Contact
+details, bio, vehicle notes, and storage keys are excluded. Filtering occurs
+before pagination (default 20, maximum 50), and cursors are scoped to the viewer,
+target, direction, and trimmed search query. A different query requires a fresh
+cursor; repeated `q` parameters return 400. Follow search is separate from
+Friend search and does not create a friendship. Profile GET endpoints expose
+follower/following counts and the viewer's follow state.
+
 `GET /v1/posts`, `GET /v1/feed` (home/explore), and `GET /v1/me/bookmarks`
 accept optional `type=common|experiment`. `common` has no location or trip
 attachment; `experiment` has a location, a trip, or both. A deleted Trip's

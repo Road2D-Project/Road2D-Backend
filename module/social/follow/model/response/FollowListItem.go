@@ -6,8 +6,8 @@ import (
 )
 
 type FollowListItem struct {
-	User       common2.UserProfile `json:"user"`
-	FollowedAt time.Time           `json:"followedAt"`
-	CursorKey  common2.Boundary    `json:"-"`
+	User       FollowUserProfile `json:"user"`
+	FollowedAt time.Time         `json:"followedAt"`
+	CursorKey  common2.Boundary  `json:"-"`
 }
 type FollowListResponse = common2.Page[FollowListItem]

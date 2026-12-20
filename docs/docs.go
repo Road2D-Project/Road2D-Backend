@@ -8502,6 +8502,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Username or display name fragment (max 100 characters); literal substring",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "default": 20,
                         "description": "Page size (1-50)",
@@ -8594,6 +8600,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Opaque, viewer- and query-scoped cursor",
                         "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Username or display name fragment (max 100 characters); literal substring",
+                        "name": "q",
                         "in": "query"
                     },
                     {
@@ -10642,7 +10654,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user": {
-                    "$ref": "#/definitions/common.UserProfile"
+                    "$ref": "#/definitions/response.FollowUserProfile"
                 }
             }
         },
@@ -10670,6 +10682,23 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "userId": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.FollowUserProfile": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }

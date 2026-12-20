@@ -3,12 +3,11 @@ package repository
 import (
 	authModel "Road-To-Destination-BE/module/authentication/model"
 	"Road-To-Destination-BE/module/social/follow/model"
-	"Road-To-Destination-BE/module/social/follow/model/response"
 	common2 "Road-To-Destination-BE/module/social/internal/common"
 	"Road-To-Destination-BE/module/social/internal/persistence"
 	"context"
 	"errors"
-	"time"
+	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -37,8 +36,8 @@ func (r *FollowRepository) Remove(ctx context.Context, actor, target uuid.UUID) 
 		return tx.Where("follower_id = ? AND following_id = ?", actor, target).Delete(&model.UserFollow{}).Error
 	})
 }
-func (r *FollowRepository) List(ctx context.Context, target uuid.UUID, followers bool, key *common2.Boundary, limit int) ([]response.FollowListItem, error) {
-	var result []response.FollowListItem
+func (r *FollowRepository) List(ctx context.Context, target uuid.UUID, followers bool, search string, key *common2.Boundary, limit int) ([]FollowRow, error) {
+	var result []FollowRow
 	err := persistence.Transaction(ctx, r.db, true, func(tx *gorm.DB) error {
 		var count int64
 		if err := tx.Model(&authModel.User{}).Where("id = ?", target).Count(&count).Error; err != nil {
@@ -51,22 +50,14 @@ func (r *FollowRepository) List(ctx context.Context, target uuid.UUID, followers
 		if followers {
 			own, other = other, own
 		}
-		type row struct {
-			ID        uuid.UUID
-			UserID    uuid.UUID
-			Username  string
-			CreatedAt time.Time
-		}
-		var rows []row
 		query := tx.Table("user_follows AS follows").Joins("JOIN users ON users.id = follows."+other).Where("follows."+own+" = ?", target)
-		if err := persistence.BoundaryQuery(query, "follows.", key, false).Select("follows.id, follows.created_at, users.id AS user_id, users.username").Order("follows.created_at DESC, follows.id DESC").Limit(limit).Scan(&rows).Error; err != nil {
-			return err
+		if search != "" {
+			pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
+			query = query.Where(`(users.username ILIKE ? ESCAPE '\' OR users.display_name ILIKE ? ESCAPE '\')`, pattern, pattern)
 		}
-		result = make([]response.FollowListItem, 0, len(rows))
-		for _, row := range rows {
-			result = append(result, response.FollowListItem{User: common2.UserProfile{ID: row.UserID, Username: row.Username}, FollowedAt: row.CreatedAt, CursorKey: common2.Boundary{CreatedAt: row.CreatedAt, ID: row.ID}})
-		}
-		return nil
+		return persistence.BoundaryQuery(query, "follows.", key, false).
+			Select("follows.id, follows.created_at, users.id AS user_id, users.username, users.display_name, users.avatar_url AS avatar_path").
+			Order("follows.created_at DESC, follows.id DESC").Limit(limit).Scan(&result).Error
 	})
 	return result, err
 }
