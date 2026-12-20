@@ -1230,7 +1230,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 40,000,000 bytes. Retry unchanged clientMessageId safely.",
+                "description": "Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 100,000,000 bytes. Retry unchanged clientMessageId safely.",
                 "consumes": [
                     "application/json"
                 ],

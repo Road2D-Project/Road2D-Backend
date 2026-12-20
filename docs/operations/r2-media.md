@@ -20,13 +20,13 @@ region `auto`. Set `R2_ENDPOINT` for a jurisdiction-specific S3 endpoint.
 Size limits are decimal bytes and can be overridden through the environment:
 
 ```dotenv
-MEDIA_MAX_IMAGE_BYTES=5000000
+MEDIA_MAX_IMAGE_BYTES=50000000
 MEDIA_MAX_VIDEO_BYTES=25000000
 MEDIA_MAX_AUDIO_BYTES=5000000
 ```
 
 Invalid or nonpositive configured limits fail validation rather than disabling it.
-Images allow PNG, JPEG, and WebP. The reusable media service also allows MP4/WebM
+Images allow PNG, JPEG, and WebP. HEIC/HEIF and ProRAW/DNG must be converted by the client before upload. The reusable media service also allows MP4/WebM
 video and MP3, M4A, AAC, Ogg, WebM, and WAV audio. Avatars and trip covers continue
 to accept images only.
 

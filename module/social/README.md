@@ -111,7 +111,7 @@ reused and are queued for deletion. Comment/reply media uses the same lifecycle;
 Conversation also integrates Message attachments through its own consumer adapter. No Social notification worker is introduced.
 
 Comments/replies still require nonempty text, with optional ordered `assetIds`
-(up to six READY owned images/videos, at most 40,000,000 combined bytes). Their responses include `assets`
+(up to six READY owned images/videos, at most 100,000,000 combined bytes). Their responses include `assets`
 using the same media projection as Posts. Comment PATCH accepts `body`, `assetIds`,
 or both plus `expectedRevision`; omit a field to preserve it, use `assetIds: []`
 to detach all, and never send null. Only the comment author can edit; the Post
@@ -281,7 +281,7 @@ The composition root supplies the configured JWT secret for signed cursor deriva
 
 ## Limitations
 
-The adapter enforces 40,000,000 combined media bytes; Asset owns upload quotas and inspection. Signed URLs remain bearer capabilities until expiry/deletion. There is no inbox notification implementation, friendship-based audience, deep reply nesting or alternative reaction kind. Historical proposals are context rather than guarantees.
+The adapter enforces 100,000,000 combined media bytes; Asset owns upload quotas and inspection. Signed URLs remain bearer capabilities until expiry/deletion. There is no inbox notification implementation, friendship-based audience, deep reply nesting or alternative reaction kind. Historical proposals are context rather than guarantees.
 
 ## References
 

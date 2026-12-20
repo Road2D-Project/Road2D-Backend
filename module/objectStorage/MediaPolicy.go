@@ -14,7 +14,7 @@ type MediaPolicy struct {
 }
 
 func LoadMediaPolicy() (MediaPolicy, error) {
-	policy := MediaPolicy{MaxImageBytes: 5_000_000, MaxVideoBytes: 25_000_000, MaxAudioBytes: 5_000_000}
+	policy := MediaPolicy{MaxImageBytes: 50_000_000, MaxVideoBytes: 25_000_000, MaxAudioBytes: 5_000_000}
 	for name, limit := range map[string]*int64{
 		"MEDIA_MAX_IMAGE_BYTES": &policy.MaxImageBytes,
 		"MEDIA_MAX_VIDEO_BYTES": &policy.MaxVideoBytes,

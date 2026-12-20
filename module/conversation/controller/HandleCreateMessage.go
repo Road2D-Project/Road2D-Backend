@@ -8,7 +8,7 @@ import (
 
 // HandleCreateMessage persists text/media, attachment claims and outbox atomically.
 // @Summary Send a text or media message
-// @Description Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 40,000,000 bytes. Retry unchanged clientMessageId safely.
+// @Description Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 100,000,000 bytes. Retry unchanged clientMessageId safely.
 // @Tags chat
 // @Accept json
 // @Produce json

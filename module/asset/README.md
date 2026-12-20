@@ -48,11 +48,11 @@ Attempt-to-asset and reservation-to-conversation edges are logical, without casc
 
 ## Algorithms and Business Rules
 
-Per-file defaults: image 5,000,000 bytes, video 25,000,000, audio 5,000,000. PNG/JPEG/WebP must fully decode as the declared format, with each dimension at most 8192 and at most 20 million pixels. Geometry is checked before full decode.
+Per-file defaults: image 50,000,000 bytes, video 25,000,000, audio 5,000,000. PNG/JPEG/WebP must fully decode as the declared format, with each dimension at most 8192 and at most 50 million pixels (including 24 MP and 48 MP phone photos). Geometry is checked before full decode.
 
 Audio/video uses ffprobe: validate metadata before decoding frames, then check decoded timestamps as well as declared duration. Video is at most 60 seconds, each dimension at most 4096 and at most 8,294,400 pixels. MP4 requires H.264 with optional AAC; WebM permits VP8/VP9/AV1 with optional Opus/Vorbis. Audio is at most 300 seconds: MP3, AAC in MP4/M4A or AAC, Opus/Vorbis in Ogg/WebM, and supported PCM WAV. At most one video and one audio stream are accepted; subtitles, unknown streams and audio cover-art streams are rejected. No transcoding.
 
-Per-uploader reservations serialize with a transaction advisory lock: at most 20 unclaimed non-DELETED assets, 100,000,000 outstanding bytes, and 500,000,000 reserved bytes over the last 24 hours. Deleted rows still count toward the daily budget. Excess returns 429. Post/Comment/Message adapters enforce at most six files and 40,000,000 combined bytes; Social permits images/videos, Conversation also permits audio.
+Per-uploader reservations serialize with a transaction advisory lock: at most 20 unclaimed non-DELETED assets, 100,000,000 outstanding bytes, and 500,000,000 reserved bytes over the last 24 hours. Deleted rows still count toward the daily budget. Excess returns 429. Post/Comment/Message adapters enforce at most six files and 100,000,000 combined bytes; Social permits images/videos, Conversation also permits audio.
 
 Claims require uploader ownership, READY, a path and no prior claim/legacy reference. UUID-sorted locks serialize competing claims. Message uploads require `access_support: "message"` and `conversationId`; current active Trip membership is checked on reservation, confirmation and unbound GET. A reserved Message asset can only be claimed by that Conversation.
 
