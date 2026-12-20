@@ -1,8 +1,13 @@
 package model
 
-import "github.com/google/uuid"
+import (
+	"Road-To-Destination-BE/utils/enum"
+	"github.com/google/uuid"
+)
 
 type ListFilter struct {
-	AuthorID *uuid.UUID
-	TripID   *uuid.UUID
+	AuthorID   *uuid.UUID
+	TripID     *uuid.UUID
+	LocationID *uuid.UUID
+	Type       *enum.PostType
 }

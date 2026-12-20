@@ -1844,6 +1844,16 @@ const docTemplate = `{
                         "description": "home or explore",
                         "name": "mode",
                         "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "common",
+                            "experiment"
+                        ],
+                        "type": "string",
+                        "description": "common: no location/trip; experiment: location or trip attachment; omitted: all",
+                        "name": "type",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3566,6 +3576,16 @@ const docTemplate = `{
                         "description": "Page size (1-50)",
                         "name": "limit",
                         "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "common",
+                            "experiment"
+                        ],
+                        "type": "string",
+                        "description": "common: no location/trip; experiment: location or trip attachment; omitted: all",
+                        "name": "type",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -4604,6 +4624,23 @@ const docTemplate = `{
                         "format": "uuid",
                         "description": "Trip UUID; requires Trip read permission",
                         "name": "tripId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Catalog location UUID",
+                        "name": "locationId",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "common",
+                            "experiment"
+                        ],
+                        "type": "string",
+                        "description": "common: no location/trip; experiment: location or trip attachment; omitted: all",
+                        "name": "type",
                         "in": "query"
                     }
                 ],

@@ -127,7 +127,7 @@ func TestPostAssetsAreAtomicOrderedAndInheritedFromParent(t *testing.T) {
 	if err := bookmarks.Set(t.Context(), viewer, post.ID); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := bookmarks.List(t.Context(), viewer, nil, 20)
+	saved, err := bookmarks.List(t.Context(), viewer, nil, nil, 20)
 	if err != nil || len(saved) != 1 || len(saved[0].Assets) != 2 {
 		t.Fatalf("bookmark assets: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestPostAssetsAreAtomicOrderedAndInheritedFromParent(t *testing.T) {
 	if err != nil || len(feed) != 0 {
 		t.Fatalf("private post leaked in feed: %v", err)
 	}
-	saved, err = bookmarks.List(t.Context(), viewer, nil, 20)
+	saved, err = bookmarks.List(t.Context(), viewer, nil, nil, 20)
 	if err != nil || len(saved) != 0 {
 		t.Fatalf("private post leaked in bookmarks: %v", err)
 	}

@@ -18,6 +18,7 @@ import (
 // @Param cursor query string false "Opaque, viewer- and query-scoped cursor"
 // @Param limit query int false "Page size (1-50)" default(20)
 // @Param mode query string false "home or explore" default(home)
+// @Param type query string false "common: no location/trip; experiment: location or trip attachment; omitted: all" Enums(common,experiment)
 // @Success 200 {object} response.PostListResponse
 // @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
 // @Router /feed [get]
@@ -41,7 +42,11 @@ func (ctrl *FeedController) HandleListFeed() gin.HandlerFunc {
 			httpx.RespondWithError(c, common.ErrInvalidInput)
 			return
 		}
-		out, err := ctrl.service.List(c.Request.Context(), model.FeedQuery{ViewerID: actor, Mode: mode, Cursor: page.Cursor, Limit: page.Limit})
+		postType, ok := httpx.ParsePostTypeQuery(c)
+		if !ok {
+			return
+		}
+		out, err := ctrl.service.List(c.Request.Context(), model.FeedQuery{ViewerID: actor, Mode: mode, Type: postType, Cursor: page.Cursor, Limit: page.Limit})
 		if err != nil {
 			httpx.RespondWithError(c, err)
 			return

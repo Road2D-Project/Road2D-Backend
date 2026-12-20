@@ -17,6 +17,8 @@ import (
 // @Param limit query int false "Page size (1-50)" default(20)
 // @Param authorId query string false "Author UUID" format(uuid)
 // @Param tripId query string false "Trip UUID; requires Trip read permission" format(uuid)
+// @Param locationId query string false "Catalog location UUID" format(uuid)
+// @Param type query string false "common: no location/trip; experiment: location or trip attachment; omitted: all" Enums(common,experiment)
 // @Success 200 {object} response.PostListResponse
 // @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
 // @Router /posts [get]
@@ -38,7 +40,15 @@ func (ctrl *PostController) HandleListPosts() gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{AuthorID: author, TripID: trip}, page)
+		location, ok := httpx.ParseOptionalQueryUUID(c, "locationId")
+		if !ok {
+			return
+		}
+		postType, ok := httpx.ParsePostTypeQuery(c)
+		if !ok {
+			return
+		}
+		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{AuthorID: author, TripID: trip, LocationID: location, Type: postType}, page)
 		if err != nil {
 			httpx.RespondWithError(c, err)
 			return

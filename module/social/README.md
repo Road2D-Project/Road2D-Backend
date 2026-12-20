@@ -185,6 +185,19 @@ rejection, quotas and staging/orphan cleanup belong to [Asset](../asset/README.m
 
 ## API Reference
 
+`GET /v1/posts`, `GET /v1/feed` (home/explore), and `GET /v1/me/bookmarks`
+accept optional `type=common|experiment`. `common` has no location or trip
+attachment; `experiment` has a location, a trip, or both. A deleted Trip's
+unavailable attachment remains `experiment`. Omitting `type` returns both types.
+Empty, unknown, or repeated types return 400. Visibility and type filtering run
+before pagination; changing type requires a fresh cursor.
+
+`GET /v1/posts` also accepts `authorId`, `tripId`, and `locationId` UUID filters.
+Filters combine with AND, so `type=common&locationId=...` returns an empty list.
+Trip filters still require Trip read permission. A cursor is scoped to the
+viewer and all supplied filters, including location and type. These endpoints
+list posts; there is no keyword/body search parameter.
+
 All paths include `/v1`. The table identifies the read scope; mutation-specific authorship/moderation rules are described above and enforced in services. Removing one's reaction/bookmark does not return inaccessible Post data.
 
 | Method | Path | Access | Operation |

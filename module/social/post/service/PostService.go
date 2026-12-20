@@ -124,13 +124,17 @@ func (s *PostService) Get(ctx context.Context, actor, id uuid.UUID) (response.Po
 }
 
 func (s *PostService) List(ctx context.Context, actor uuid.UUID, filter model.ListFilter, page common2.PageQuery) (response.PostListResponse, error) {
-	if actor == uuid.Nil || invalidID(filter.AuthorID) || invalidID(filter.TripID) {
+	if actor == uuid.Nil || invalidID(filter.AuthorID) || invalidID(filter.TripID) || invalidID(filter.LocationID) || (filter.Type != nil && !filter.Type.IsAPostType()) {
 		return response.PostListResponse{}, common2.ErrInvalidInput
 	}
 	if err := common2.ValidatePage(page); err != nil {
 		return response.PostListResponse{}, err
 	}
 	scope := "posts/" + actor.String() + "/" + idScope(filter.AuthorID) + "/" + idScope(filter.TripID)
+	if filter.LocationID != nil {
+		scope += "/location/" + filter.LocationID.String()
+	}
+	scope = common2.PostTypeScope(scope, filter.Type)
 	key, err := s.cursors.Decode(scope, page.Cursor)
 	if err != nil {
 		return response.PostListResponse{}, err

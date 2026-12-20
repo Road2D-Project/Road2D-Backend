@@ -3379,6 +3379,14 @@ paths:
         in: query
         name: mode
         type: string
+      - description: 'common: no location/trip; experiment: location or trip attachment;
+          omitted: all'
+        enum:
+        - common
+        - experiment
+        in: query
+        name: type
+        type: string
       produces:
       - application/json
       responses:
@@ -4531,6 +4539,14 @@ paths:
         in: query
         name: limit
         type: integer
+      - description: 'common: no location/trip; experiment: location or trip attachment;
+          omitted: all'
+        enum:
+        - common
+        - experiment
+        in: query
+        name: type
+        type: string
       produces:
       - application/json
       responses:
@@ -5218,6 +5234,19 @@ paths:
         format: uuid
         in: query
         name: tripId
+        type: string
+      - description: Catalog location UUID
+        format: uuid
+        in: query
+        name: locationId
+        type: string
+      - description: 'common: no location/trip; experiment: location or trip attachment;
+          omitted: all'
+        enum:
+        - common
+        - experiment
+        in: query
+        name: type
         type: string
       produces:
       - application/json

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	postModel "Road-To-Destination-BE/module/social/post/model"
+	"Road-To-Destination-BE/utils/enum"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -21,6 +22,21 @@ func VisiblePosts(db *gorm.DB, viewer uuid.UUID) *gorm.DB {
 		(posts.author_id = ? OR posts.audience = 'authenticated' OR
 		(posts.audience = 'followers' AND EXISTS
 		(SELECT 1 FROM user_follows f WHERE f.follower_id = ? AND f.following_id = posts.author_id)))`, viewer, viewer)
+}
+
+func FilterPostType(query *gorm.DB, postType *enum.PostType) *gorm.DB {
+	if postType == nil {
+		return query
+	}
+	switch *postType {
+	case enum.PostTypeCommon:
+		return query.Where("posts.location_id IS NULL AND posts.trip_id IS NULL AND NOT posts.has_trip_attachment")
+	case enum.PostTypeExperiment:
+		// Deleted trips retain an unavailable attachment and its classification.
+		return query.Where("(posts.location_id IS NOT NULL OR posts.trip_id IS NOT NULL OR posts.has_trip_attachment)")
+	default:
+		return query.Where("FALSE")
+	}
 }
 
 func LockPost(db *gorm.DB, id uuid.UUID) (*postModel.Post, error) {

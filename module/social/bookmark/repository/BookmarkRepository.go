@@ -6,6 +6,7 @@ import (
 	"Road-To-Destination-BE/module/social/internal/persistence"
 	postModel "Road-To-Destination-BE/module/social/post/model"
 	postResponse "Road-To-Destination-BE/module/social/post/model/response"
+	"Road-To-Destination-BE/utils/enum"
 	"context"
 	"time"
 
@@ -39,7 +40,7 @@ func (r *BookmarkRepository) Remove(ctx context.Context, actor, postID uuid.UUID
 		return tx.Where("post_id = ? AND user_id = ?", postID, actor).Delete(&model.PostBookmark{}).Error
 	})
 }
-func (r *BookmarkRepository) List(ctx context.Context, actor uuid.UUID, key *common.Boundary, limit int) ([]postResponse.PostResponse, error) {
+func (r *BookmarkRepository) List(ctx context.Context, actor uuid.UUID, postType *enum.PostType, key *common.Boundary, limit int) ([]postResponse.PostResponse, error) {
 	var result []postResponse.PostResponse
 	err := persistence.Transaction(ctx, r.db, true, func(tx *gorm.DB) error {
 		type edge struct {
@@ -49,6 +50,7 @@ func (r *BookmarkRepository) List(ctx context.Context, actor uuid.UUID, key *com
 		}
 		var edges []edge
 		query := persistence.VisiblePosts(tx.Table("post_bookmarks AS saved").Joins("JOIN posts ON posts.id = saved.post_id"), actor).Where("saved.user_id = ?", actor)
+		query = persistence.FilterPostType(query, postType)
 		if err := persistence.BoundaryQuery(query, "saved.", key, false).Select("saved.id, saved.post_id, saved.created_at").Order("saved.created_at DESC, saved.id DESC").Limit(limit).Scan(&edges).Error; err != nil {
 			return err
 		}
