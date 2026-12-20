@@ -89,3 +89,7 @@ func TestTripAdapterMapsOnlyProviderApprovedSummariesToConsumerTypes(t *testing.
 		t.Fatal("adapter invented an inaccessible trip summary")
 	}
 }
+
+func (s *tripSourceStub) LockRecruitment(ctx context.Context, actor, id uuid.UUID) error {
+	return s.LockAttachment(ctx, actor, id)
+}

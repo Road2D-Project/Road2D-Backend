@@ -9,6 +9,7 @@ import (
 	mapsrepo "Road-To-Destination-BE/module/maps/repository"
 	mapsservice "Road-To-Destination-BE/module/maps/service"
 	"Road-To-Destination-BE/module/share"
+	"Road-To-Destination-BE/module/trip/model"
 	"Road-To-Destination-BE/module/trip/repository"
 	"Road-To-Destination-BE/module/trip/service"
 	"Road-To-Destination-BE/utils/customValidator"
@@ -71,15 +72,12 @@ func (ctrl *TripController) tripMemberService() *service.TripMemberService {
 }
 
 func (ctrl *TripController) inviteTripMemberService() *service.InviteTripMemberService {
-	return service.NewInviteTripMemberService(
-		repository.NewTripRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
-		repository.NewTripMemberRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
-	)
+	return service.NewInviteTripMemberService(ctrl.membershipTransaction())
 }
 
 func (ctrl *TripController) tripInvitationService() *service.TripInvitationService {
 	return service.NewTripInvitationService(
-		repository.NewTripRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
+		ctrl.membershipTransaction(),
 		repository.NewTripMemberRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
 		repository.NewTripMemberStore(ctrl.redisClient),
 	)
@@ -87,7 +85,7 @@ func (ctrl *TripController) tripInvitationService() *service.TripInvitationServi
 
 func (ctrl *TripController) tripJoinRequestService() *service.TripJoinRequestService {
 	return service.NewTripJoinRequestService(
-		repository.NewTripRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
+		ctrl.membershipTransaction(),
 		repository.NewTripMemberRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
 		repository.NewTripMemberStore(ctrl.redisClient),
 	)
@@ -117,8 +115,17 @@ func (ctrl *TripController) leaveTripService() *service.LeaveTripService {
 func (ctrl *TripController) joinTripService() *service.JoinTripService {
 	return service.NewJoinTripService(
 		repository.NewTripRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
-		repository.NewTripMemberRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle),
+		ctrl.membershipTransaction(),
 	)
+}
+
+func (ctrl *TripController) membershipTransaction() service.TripMembershipTransaction {
+	members := repository.NewTripMemberRepository(ctrl.db).WithAccessLifecycle(ctrl.accessLifecycle)
+	return func(ctx context.Context, tripID uuid.UUID, run func(*model.Trip, service.TripMembershipStore) error) error {
+		return members.MembershipTransaction(ctx, tripID, func(trip *model.Trip, tx *repository.TripMemberRepository) error {
+			return run(trip, tx)
+		})
+	}
 }
 
 func (ctrl *TripController) computeTrip() *service.ComputeTripService {
@@ -197,6 +204,7 @@ func mapTripError(c *gin.Context, err error) {
 		errors.Is(err, repository.ErrIdempotencyKeyTaken):
 		jsonError(c, http.StatusConflict, err.Error())
 	case errors.Is(err, repository.ErrDestinationForbidden),
+		errors.Is(err, repository.ErrInsufficientMemberRole),
 		errors.Is(err, repository.ErrMemberNotFriend),
 		errors.Is(err, repository.ErrUserNotTripMember),
 		errors.Is(err, repository.ErrCannotKickLeader),
@@ -275,7 +283,7 @@ func parsePathID(c *gin.Context, name string) (uuid.UUID, bool) {
 	return id, true
 }
 
-func currentUserOrAbort(c *gin.Context) *authModel.User {
+func currentUserOrAbort(c *gin.Context) *authModel.AuthUser {
 	user := middleware.GetCurrentUser(c)
 	if user == nil {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, share.NewError(http.StatusUnauthorized, "Unauthorized"))

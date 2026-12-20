@@ -2,6 +2,7 @@ package service
 
 import (
 	common2 "Road-To-Destination-BE/module/social/internal/common"
+	"Road-To-Destination-BE/utils/enum"
 	"context"
 	"time"
 
@@ -43,6 +44,12 @@ func (s *PostService) Create(ctx context.Context, actor uuid.UUID, in request.Cr
 	if actor == uuid.Nil || in.ClientOperationID == uuid.Nil || in.Audience == nil || !in.Audience.IsAPostAudience() || in.Body.Null || invalidID(in.TripID) || invalidID(in.LocationID) {
 		return response.PostResponse{}, common2.ErrInvalidInput
 	}
+	if err := validatePostConfiguration(in.Type, in.TripID, in.RecruitmentType, in.TripDisplayFields); err != nil {
+		return response.PostResponse{}, err
+	}
+	if in.TripDisplayFields == nil {
+		in.TripDisplayFields = []enum.TripDisplayField{}
+	}
 	body, err := common2.Text(in.Body.Value, 5000)
 	if err != nil {
 		return response.PostResponse{}, err
@@ -55,11 +62,14 @@ func (s *PostService) Create(ctx context.Context, actor uuid.UUID, in request.Cr
 		assets = []uuid.UUID{}
 	}
 	hash, err := common2.RequestHash(struct {
+		Type               enum.PostType
+		Recruitment        *enum.PostRecruitmentType
+		Fields             []enum.TripDisplayField
 		Body               string
 		Audience           any
 		TripID, LocationID *uuid.UUID
 		AssetIDs           []uuid.UUID
-	}{body, *in.Audience, in.TripID, in.LocationID, assets})
+	}{in.Type, in.RecruitmentType, in.TripDisplayFields, body, *in.Audience, in.TripID, in.LocationID, assets})
 	if err != nil {
 		return response.PostResponse{}, err
 	}
@@ -71,7 +81,7 @@ func (s *PostService) Create(ctx context.Context, actor uuid.UUID, in request.Cr
 			return err
 		}
 		if existing != nil {
-			if existing.RequestHash != hash {
+			if existing.RequestHash != hash && !matchesLegacyPostAttempt(existing, in, body, assets) {
 				return common2.ErrIdempotencyConflict
 			}
 			if existing.DeletedAt != nil {
@@ -87,7 +97,13 @@ func (s *PostService) Create(ctx context.Context, actor uuid.UUID, in request.Cr
 			return common2.ErrInvalidInput
 		}
 		if in.TripID != nil {
-			if err := tx.Links.ValidateAndLockTripAttachment(ctx, actor, *in.TripID); err != nil {
+			var err error
+			if in.Type == enum.PostTypeRecruitment {
+				err = tx.Links.ValidateAndLockRecruitmentTrip(ctx, actor, *in.TripID)
+			} else {
+				err = tx.Links.ValidateAndLockTripAttachment(ctx, actor, *in.TripID)
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -96,7 +112,7 @@ func (s *PostService) Create(ctx context.Context, actor uuid.UUID, in request.Cr
 				return err
 			}
 		}
-		row := model.Post{AuthorID: &actor, Audience: *in.Audience, Body: body, TripID: in.TripID, HasTripAttachment: in.TripID != nil, LocationID: in.LocationID, ClientOperationID: in.ClientOperationID, RequestHash: hash, Revision: 1}
+		row := model.Post{Type: in.Type, RecruitmentType: in.RecruitmentType, TripDisplayFields: in.TripDisplayFields, AuthorID: &actor, Audience: *in.Audience, Body: body, TripID: in.TripID, HasTripAttachment: in.TripID != nil, LocationID: in.LocationID, ClientOperationID: in.ClientOperationID, RequestHash: hash, Revision: 1}
 		if err := tx.Records.Insert(ctx, &row); err != nil {
 			return err
 		}
@@ -124,13 +140,33 @@ func (s *PostService) Get(ctx context.Context, actor, id uuid.UUID) (response.Po
 }
 
 func (s *PostService) List(ctx context.Context, actor uuid.UUID, filter model.ListFilter, page common2.PageQuery) (response.PostListResponse, error) {
-	if actor == uuid.Nil || invalidID(filter.AuthorID) || invalidID(filter.TripID) {
+	if filter.Archived {
+		if filter.AuthorID != nil && *filter.AuthorID != actor {
+			return response.PostListResponse{}, common2.ErrForbidden
+		}
+		filter.AuthorID = &actor
+	}
+	if filter.RecruitmentType != nil && !filter.RecruitmentType.IsAPostRecruitmentType() {
+		return response.PostListResponse{}, common2.ErrInvalidInput
+	}
+
+	if actor == uuid.Nil || invalidID(filter.AuthorID) || invalidID(filter.TripID) || invalidID(filter.LocationID) || (filter.Type != nil && !filter.Type.IsAPostType()) {
 		return response.PostListResponse{}, common2.ErrInvalidInput
 	}
 	if err := common2.ValidatePage(page); err != nil {
 		return response.PostListResponse{}, err
 	}
 	scope := "posts/" + actor.String() + "/" + idScope(filter.AuthorID) + "/" + idScope(filter.TripID)
+	if filter.LocationID != nil {
+		scope += "/location/" + filter.LocationID.String()
+	}
+	scope = common2.PostTypeScope(scope, filter.Type)
+	if filter.Archived {
+		scope += "/archived"
+	}
+	if filter.RecruitmentType != nil {
+		scope += "/recruitment/" + filter.RecruitmentType.String()
+	}
 	key, err := s.cursors.Decode(scope, page.Cursor)
 	if err != nil {
 		return response.PostListResponse{}, err
@@ -143,7 +179,7 @@ func (s *PostService) List(ctx context.Context, actor uuid.UUID, filter model.Li
 }
 
 func (s *PostService) Update(ctx context.Context, actor, id uuid.UUID, in request.UpdatePostRequest) (response.PostResponse, error) {
-	if actor == uuid.Nil || id == uuid.Nil || in.ExpectedRevision < 1 || (!in.Body.Present && !in.Audience.Present && !in.TripID.Present && !in.LocationID.Present && !in.AssetIDs.Present) || in.Body.Null || in.Audience.Null || in.AssetIDs.Null {
+	if actor == uuid.Nil || id == uuid.Nil || in.ExpectedRevision < 1 || (!in.Body.Present && !in.Audience.Present && !in.TripID.Present && !in.LocationID.Present && !in.AssetIDs.Present && !in.Archived.Present && !in.RecruitmentType.Present && !in.TripDisplayFields.Present) || in.Archived.Null || in.RecruitmentType.Null || in.TripDisplayFields.Null || in.Body.Null || in.Audience.Null || in.AssetIDs.Null {
 		return response.PostResponse{}, common2.ErrInvalidInput
 	}
 	if (in.Audience.Present && !in.Audience.Value.IsAPostAudience()) || (in.TripID.Present && !in.TripID.Null && in.TripID.Value == uuid.Nil) || (in.LocationID.Present && !in.LocationID.Null && in.LocationID.Value == uuid.Nil) {
@@ -177,6 +213,25 @@ func (s *PostService) Update(ctx context.Context, actor, id uuid.UUID, in reques
 		}
 		if post.Revision != in.ExpectedRevision {
 			return common2.ErrConflict
+		}
+		if in.TripID.Present && (in.TripID.Null || post.TripID == nil || *post.TripID != in.TripID.Value) {
+			return common2.ErrInvalidInput
+		}
+		if in.RecruitmentType.Present {
+			post.RecruitmentType = &in.RecruitmentType.Value
+		}
+		if in.TripDisplayFields.Present {
+			post.TripDisplayFields = in.TripDisplayFields.Value
+		}
+		if err := validatePostMetadata(post.Type, post.RecruitmentType, post.TripDisplayFields); err != nil {
+			return err
+		}
+		if in.Archived.Present {
+			post.ArchivedAt = nil
+			if in.Archived.Value {
+				now := time.Now().UTC()
+				post.ArchivedAt = &now
+			}
 		}
 		if len(in.AssetIDs.Value) > 0 && tx.Assets == nil {
 			return common2.ErrMediaUnavailable
@@ -250,6 +305,8 @@ func (s *PostService) Delete(ctx context.Context, actor, id uuid.UUID) error {
 		post.TripID = nil
 		post.LocationID = nil
 		post.HasTripAttachment = false
+		post.TripDisplayFields = []enum.TripDisplayField{}
+		post.RecruitmentType = nil
 		post.Revision++
 		return tx.Records.Update(ctx, post)
 	})

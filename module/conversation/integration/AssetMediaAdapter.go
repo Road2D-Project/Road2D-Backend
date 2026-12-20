@@ -24,6 +24,8 @@ type AssetMediaAdapter struct {
 	signer AssetSigner
 }
 
+const maxAttachmentBytes int64 = 100_000_000
+
 func NewAssetMediaAdapter(source MessageAssetSource, signer AssetSigner) *AssetMediaAdapter {
 	return &AssetMediaAdapter{source, signer}
 }
@@ -52,7 +54,7 @@ func (a *AssetMediaAdapter) ClaimMedia(ctx context.Context, actor, conversation 
 	}
 	var total int64
 	for _, row := range rows {
-		if _, ok := objectStorage.MediaExt(row.ContentType); !ok || row.SizeBytes <= 0 || row.SizeBytes > 40000000-total {
+		if _, ok := objectStorage.MediaExt(row.ContentType); !ok || row.SizeBytes <= 0 || row.SizeBytes > maxAttachmentBytes-total {
 			return service.ErrInvalidInput
 		}
 		total += row.SizeBytes

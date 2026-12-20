@@ -114,7 +114,7 @@ func TestUserLimiterRequiresAuthenticationAndSeparatesUsers(t *testing.T) {
 		if id := c.GetHeader("Test-User-ID"); id != "" {
 			user := &model.User{}
 			user.ID = uuid.MustParse(id)
-			c.Set("currentUser", user)
+			c.Set("currentUser", user.AuthIdentity())
 		}
 		c.Next()
 	}, limiter.RequireLimiter(), func(c *gin.Context) { c.Status(http.StatusNoContent) })

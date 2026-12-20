@@ -593,7 +593,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Return the authenticated user. Password hash is never included.",
+                "description": "Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.",
                 "produces": [
                     "application/json"
                 ],
@@ -605,11 +605,90 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/model.User"
+                            "$ref": "#/definitions/response.UserProfileResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Supply at least one of displayName (max 100 characters), bio (max 500), vehicleName (max 100), vehicleNote (max 200). Values are trimmed. Omitted fields are preserved; null or empty clears a field. A cleared displayName falls back to username when read. Vehicle notes are owner-only. Username, email, phone, avatar and credentials cannot be changed here. Refetch GET /auth/user/me after success.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Update my profile",
+                "parameters": [
+                    {
+                        "description": "Changed profile fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.UpdateUserProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Profile saved"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -764,7 +843,12 @@ const docTemplate = `{
         },
         "/auth/user/{id}": {
             "get": {
-                "description": "Return a user by UUID. Password hash is never included.",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return a user profile by UUID, including display name, bio and vehicle name. Email, phone and vehicle notes are owner-only. An unset display name falls back to username. Includes followerCount, followingCount and viewerIsFollowing.",
                 "produces": [
                     "application/json"
                 ],
@@ -786,7 +870,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/model.User"
+                            "$ref": "#/definitions/response.UserProfileResponse"
                         }
                     },
                     "400": {
@@ -795,8 +879,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -1065,6 +1161,77 @@ const docTemplate = `{
                 }
             }
         },
+        "/conversations/{conversationId}/links": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One item per live text message or media caption, with extracted HTTP(S)/www URLs and sender information. Newest messages first. Only active Trip members can read. No media signing or link previews are required.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "chat"
+                ],
+                "summary": "List shared conversation links",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Conversation UUID",
+                        "name": "conversationId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Next cursor from previous page; scoped to viewer and conversation",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "Page size (1-100)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.ConversationLinksListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/conversations/{conversationId}/media": {
             "get": {
                 "security": [
@@ -1230,7 +1397,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 40,000,000 bytes. Retry unchanged clientMessageId safely.",
+                "description": "Supply text or up to six confirmed assetIds reserved for this conversation, optionally with a caption/reply. Combined media size is at most 100,000,000 bytes. Retry unchanged clientMessageId safely.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1843,6 +2010,17 @@ const docTemplate = `{
                         "default": "home",
                         "description": "home or explore",
                         "name": "mode",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "normal",
+                            "recruitment",
+                            "trip"
+                        ],
+                        "type": "string",
+                        "description": "Stored post type; omitted: all published types",
+                        "name": "type",
                         "in": "query"
                     }
                 ],
@@ -3113,6 +3291,9 @@ const docTemplate = `{
                     }
                 ],
                 "description": "The caller creates a pending join request. Owner/admin later accept or reject it. Reuses a left/rejected/kicked membership row.",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -3121,6 +3302,14 @@ const docTemplate = `{
                 ],
                 "summary": "Request to join a group",
                 "parameters": [
+                    {
+                        "description": "Optional introduction, at most 500 characters",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/share.JoinRequest"
+                        }
+                    },
                     {
                         "type": "string",
                         "format": "uuid",
@@ -3565,6 +3754,17 @@ const docTemplate = `{
                         "default": 20,
                         "description": "Page size (1-50)",
                         "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "normal",
+                            "recruitment",
+                            "trip"
+                        ],
+                        "type": "string",
+                        "description": "Stored post type; omitted: all published types",
+                        "name": "type",
                         "in": "query"
                     }
                 ],
@@ -4605,6 +4805,41 @@ const docTemplate = `{
                         "description": "Trip UUID; requires Trip read permission",
                         "name": "tripId",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Catalog location UUID",
+                        "name": "locationId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Author-only archive management; includes manual and automatically unavailable recruitment posts",
+                        "name": "archived",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "driver",
+                            "passenger",
+                            "group"
+                        ],
+                        "type": "string",
+                        "description": "Recruitment category",
+                        "name": "recruitmentType",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "normal",
+                            "recruitment",
+                            "trip"
+                        ],
+                        "type": "string",
+                        "description": "Stored post type; omitted: all published types",
+                        "name": "type",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -4670,7 +4905,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Up to six owned confirmed image/video assetIds, in display order. Assets are claimed atomically and cannot be reused. Identical clientOperationId retries return 200 with replayed=true; changed payload returns 409.",
+                "description": "Stored type is normal (default), recruitment or trip. Recruitment requires tripId and recruitmentType=driver|passenger|group on a public planning trip with room. Trip posts require tripId and optionally select tripDisplayFields. The author must be an active trip member for either attached type. Up to six owned READY image/video assetIds. Identical clientOperationId retries return 200; changed payload returns 409.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4680,7 +4915,7 @@ const docTemplate = `{
                 "tags": [
                     "social-post"
                 ],
-                "summary": "Publish a text, media or trip post",
+                "summary": "Publish an ordinary, recruitment or trip post",
                 "parameters": [
                     {
                         "description": "Post and client operation UUID",
@@ -4920,7 +5155,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Omitted fields are preserved. Null clears tripId/locationId only. Text, audience and assetIds cannot be null. assetIds replaces the ordered attachment list; removed assets are queued for deletion. Keep text, a trip attachment or at least one media asset.",
+                "description": "Omitted fields are preserved. Post type and attached trip identity are immutable. Null clears locationId only. archived=true archives without deleting content/ratings; false removes the manual archive flag (Trip eligibility still applies). tripDisplayFields replaces the Trip card whitelist, including [] to hide all optional fields. recruitmentType can be edited on recruitment posts. Null is rejected for body/audience/assets/archive/display fields. assetIds replaces the ordered attachments; removed assets are retired.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5652,6 +5887,146 @@ const docTemplate = `{
                 }
             }
         },
+        "/posts/{postId}/rating": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A visible, unarchived trip post can be rated by active trip participants after the trip is completed. One rating per user/post; PUT replaces the score. Read aggregates and viewerRating on the post response.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "social-rating"
+                ],
+                "summary": "Set your rating on a trip post",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Post UUID",
+                        "name": "postId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Integer score from 1 to 5",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SetRatingRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Idempotently removes only the caller's rating, including when the post is no longer visible.",
+                "tags": [
+                    "social-rating"
+                ],
+                "summary": "Remove your own rating",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Post UUID",
+                        "name": "postId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/posts/{postId}/reaction": {
             "put": {
                 "security": [
@@ -6060,7 +6435,10 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Authenticated caller opens a pending join request for the invite token. A leader or admin approves it. Already-active members, existing invites, and a full trip return 409.",
+                "description": "Authenticated caller opens a pending request for a public or private planning trip using its invite token. A leader/admin approves it. Closed/full trips or existing active/invited/pending memberships return 409. The token is revalidated under the trip lock.",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -6069,6 +6447,14 @@ const docTemplate = `{
                 ],
                 "summary": "Request to join a trip via invite link",
                 "parameters": [
+                    {
+                        "description": "Optional introduction, at most 500 characters",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/share.JoinRequest"
+                        }
+                    },
                     {
                         "type": "string",
                         "description": "Invite token (UUID)",
@@ -6118,7 +6504,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Authenticated callers can browse trips marked public. Private trips are hidden. Invite tokens are never returned.",
+                "description": "Authenticated callers can browse public planning trips whose active roster is below memberLimit. Private, closed and full trips are omitted before the result limit. Invite tokens are never returned.",
                 "produces": [
                     "application/json"
                 ],
@@ -6149,7 +6535,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns trip info without the invite token. Active members get myRole. Private trips are 404 for non-members. Public trips are readable by any authenticated user.",
+                "description": "Returns trip info, origin/destination from the ordered main branch (null before routing), activeMemberCount, myMembershipStatus (null for a non-member) and canRequestJoin for the public join action. Active members get myRole. Private trips are 404 for non-members. Public trips remain readable after recruitment closes. Admission is rechecked when sending a join request. Invite tokens are never returned.",
                 "produces": [
                     "application/json"
                 ],
@@ -6171,7 +6557,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/Road-To-Destination-BE_module_trip_model_response.TripResponse"
+                            "$ref": "#/definitions/response.TripViewerResponse"
                         }
                     },
                     "400": {
@@ -7304,7 +7690,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The invited user responds with ?action=accept|reject. Accept seats them as a member when the trip is not full.",
+                "description": "Planning trips only. The invited user responds with ?action=accept|reject. Accept takes a seat after checking capacity in the same transaction. Invitations do not reserve seats. A repeated decision returns 409.",
                 "produces": [
                     "application/json"
                 ],
@@ -7439,7 +7825,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Any active member may invite by user id. Leader or admin invites are status invited (the invitee accepts). Member invites are status pending until a leader or admin approves. Accepted-friend checks apply on trip create only, not on this invite.",
+                "description": "Planning trips only. Any active member may invite by user id. Leader/admin invites are invited; member suggestions are pending. Staff approval changes a suggestion to invited, then the invitee must accept. Pending/invited rows do not reserve seats. Accepted-friend checks apply on trip create only.",
                 "produces": [
                     "application/json"
                 ],
@@ -7486,6 +7872,76 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/{tripId}/join": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "No invite token is needed. The trip must be public, planning and have room. Creates a pending request for leader/admin approval. Private or missing trips return 404; closed/full trips or existing membership requests return 409.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "trips"
+                ],
+                "summary": "Request to join a public trip",
+                "parameters": [
+                    {
+                        "description": "Optional introduction, at most 500 characters",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/share.JoinRequest"
+                        }
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Trip UUID",
+                        "name": "tripId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.TripMemberResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -7559,7 +8015,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Leader or admin. ?action=accept seats the user; reject sets status rejected. Accept fails with 409 when the member limit is already full.",
+                "description": "Planning trips only; current leader/admin role is rechecked in the transaction. action=accept activates a self-request, or changes a member suggestion to invited so the invitee can accept. reject sets rejected. Acceptance fails with 409 if full. Repeated decisions return 409.",
                 "produces": [
                     "application/json"
                 ],
@@ -8298,6 +8754,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Username or display name fragment (max 100 characters); literal substring",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "default": 20,
                         "description": "Page size (1-50)",
@@ -8390,6 +8852,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Opaque, viewer- and query-scoped cursor",
                         "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Username or display name fragment (max 100 characters); literal substring",
+                        "name": "q",
                         "in": "query"
                     },
                     {
@@ -8604,14 +9072,32 @@ const docTemplate = `{
                 "available": {
                     "type": "boolean"
                 },
+                "destination": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
+                "endTime": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
                 "name": {
                     "type": "string"
                 },
+                "note": {
+                    "type": "string"
+                },
+                "origin": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
+                "startTime": {
+                    "type": "string"
+                },
                 "status": {
                     "type": "string"
+                },
+                "totalDistance": {
+                    "type": "number"
                 },
                 "type": {
                     "type": "string"
@@ -9015,34 +9501,6 @@ const docTemplate = `{
                 }
             }
         },
-        "model.User": {
-            "type": "object",
-            "properties": {
-                "avatarUrl": {
-                    "type": "string"
-                },
-                "createdTime": {
-                    "type": "string"
-                },
-                "email": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string",
-                    "format": "uuid"
-                },
-                "numberPhone": {
-                    "description": "TODO: custom validator",
-                    "type": "string"
-                },
-                "updatedTime": {
-                    "type": "string"
-                },
-                "username": {
-                    "type": "string"
-                }
-            }
-        },
         "request.AddDraftDestinationRequest": {
             "type": "object",
             "required": [
@@ -9264,9 +9722,39 @@ const docTemplate = `{
                     "type": "string",
                     "format": "uuid"
                 },
+                "recruitmentType": {
+                    "type": "string",
+                    "enum": [
+                        "driver",
+                        "passenger",
+                        "group"
+                    ]
+                },
+                "tripDisplayFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "totalDistance",
+                            "startTime",
+                            "endTime",
+                            "routeEndpoints",
+                            "note"
+                        ]
+                    }
+                },
                 "tripId": {
                     "type": "string",
                     "format": "uuid"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "normal",
+                        "recruitment",
+                        "trip"
+                    ]
                 }
             }
         },
@@ -9520,6 +10008,19 @@ const docTemplate = `{
                 }
             }
         },
+        "request.SetRatingRequest": {
+            "type": "object",
+            "required": [
+                "score"
+            ],
+            "properties": {
+                "score": {
+                    "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1
+                }
+            }
+        },
         "request.SetReactionRequest": {
             "type": "object",
             "required": [
@@ -9707,6 +10208,9 @@ const docTemplate = `{
                 "expectedRevision"
             ],
             "properties": {
+                "archived": {
+                    "type": "boolean"
+                },
                 "assetIds": {
                     "type": "array",
                     "items": {
@@ -9732,6 +10236,28 @@ const docTemplate = `{
                     "type": "string",
                     "format": "uuid",
                     "x-nullable": true
+                },
+                "recruitmentType": {
+                    "type": "string",
+                    "enum": [
+                        "driver",
+                        "passenger",
+                        "group"
+                    ]
+                },
+                "tripDisplayFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "totalDistance",
+                            "startTime",
+                            "endTime",
+                            "routeEndpoints",
+                            "note"
+                        ]
+                    }
                 },
                 "tripId": {
                     "type": "string",
@@ -9787,6 +10313,23 @@ const docTemplate = `{
                 },
                 "visibility": {
                     "type": "boolean"
+                }
+            }
+        },
+        "request.UpdateUserProfileRequest": {
+            "type": "object",
+            "properties": {
+                "bio": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "vehicleName": {
+                    "type": "string"
+                },
+                "vehicleNote": {
+                    "type": "string"
                 }
             }
         },
@@ -10195,6 +10738,55 @@ const docTemplate = `{
                 }
             }
         },
+        "response.ConversationLink": {
+            "type": "object",
+            "properties": {
+                "createdTime": {
+                    "type": "string"
+                },
+                "editedAt": {
+                    "type": "string"
+                },
+                "messageId": {
+                    "type": "string"
+                },
+                "messageSeq": {
+                    "type": "integer"
+                },
+                "senderId": {
+                    "type": "string"
+                },
+                "senderUsername": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "urls": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "response.ConversationLinksListResponse": {
+            "type": "object",
+            "properties": {
+                "hasMore": {
+                    "type": "boolean"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.ConversationLink"
+                    }
+                },
+                "nextCursor": {
+                    "type": "string"
+                }
+            }
+        },
         "response.ConversationListResponse": {
             "type": "object",
             "properties": {
@@ -10400,7 +10992,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user": {
-                    "$ref": "#/definitions/common.UserProfile"
+                    "$ref": "#/definitions/response.FollowUserProfile"
                 }
             }
         },
@@ -10428,6 +11020,23 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "userId": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.FollowUserProfile": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -10719,6 +11328,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "invitorName": {
+                    "type": "string"
+                },
+                "message": {
                     "type": "string"
                 },
                 "status": {
@@ -11234,6 +11846,15 @@ const docTemplate = `{
         "response.PostResponse": {
             "type": "object",
             "properties": {
+                "archiveReason": {
+                    "type": "string"
+                },
+                "archived": {
+                    "type": "boolean"
+                },
+                "archivedAt": {
+                    "type": "string"
+                },
                 "assets": {
                     "type": "array",
                     "items": {
@@ -11255,6 +11876,9 @@ const docTemplate = `{
                 "canEdit": {
                     "type": "boolean"
                 },
+                "canRate": {
+                    "type": "boolean"
+                },
                 "commentCount": {
                     "type": "integer"
                 },
@@ -11273,6 +11897,16 @@ const docTemplate = `{
                 "location": {
                     "$ref": "#/definitions/common.CatalogLocation"
                 },
+                "ratingAverage": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "ratingCount": {
+                    "type": "integer"
+                },
+                "recruitmentType": {
+                    "type": "string"
+                },
                 "replayed": {
                     "type": "boolean"
                 },
@@ -11282,11 +11916,32 @@ const docTemplate = `{
                 "tripAttachment": {
                     "$ref": "#/definitions/common.TripAttachment"
                 },
+                "tripDisplayFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "totalDistance",
+                            "startTime",
+                            "endTime",
+                            "routeEndpoints",
+                            "note"
+                        ]
+                    }
+                },
+                "type": {
+                    "type": "string"
+                },
                 "viewerHasBookmarked": {
                     "type": "boolean"
                 },
                 "viewerHasLiked": {
                     "type": "boolean"
+                },
+                "viewerRating": {
+                    "type": "integer",
+                    "x-nullable": true
                 }
             }
         },
@@ -11607,8 +12262,50 @@ const docTemplate = `{
                 "joinRequests": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/response.TripMemberResponse"
+                        "$ref": "#/definitions/response.TripJoinRequestResponse"
                     }
+                }
+            }
+        },
+        "response.TripJoinRequestResponse": {
+            "type": "object",
+            "properties": {
+                "assignedBranchId": {
+                    "type": "string"
+                },
+                "invitorName": {
+                    "type": "string"
+                },
+                "joinedAt": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string",
+                    "example": "member"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "active"
+                },
+                "tripId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "tripName": {
+                    "type": "string"
+                },
+                "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },
@@ -11673,6 +12370,88 @@ const docTemplate = `{
                 }
             }
         },
+        "response.TripViewerResponse": {
+            "type": "object",
+            "properties": {
+                "activeMemberCount": {
+                    "type": "integer"
+                },
+                "canRequestJoin": {
+                    "type": "boolean"
+                },
+                "createdTime": {
+                    "type": "string"
+                },
+                "destination": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/route.Endpoint"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "endTime": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "imageUrl": {
+                    "type": "string"
+                },
+                "memberLimit": {
+                    "type": "integer",
+                    "example": 15
+                },
+                "myMembershipStatus": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "myRole": {
+                    "type": "string",
+                    "example": "leader"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "origin": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/route.Endpoint"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "ownerId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "startTime": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "planning"
+                },
+                "totalDistance": {
+                    "type": "number"
+                },
+                "tripType": {
+                    "type": "string",
+                    "example": "bronze"
+                },
+                "updatedTime": {
+                    "type": "string"
+                },
+                "visibility": {
+                    "type": "boolean"
+                }
+            }
+        },
         "response.UploadResponse": {
             "type": "object",
             "properties": {
@@ -11699,6 +12478,76 @@ const docTemplate = `{
                 }
             }
         },
+        "response.UserProfileResponse": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "bio": {
+                    "type": "string"
+                },
+                "createdTime": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "followerCount": {
+                    "type": "integer"
+                },
+                "followingCount": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "numberPhone": {
+                    "type": "string"
+                },
+                "updatedTime": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                },
+                "vehicleName": {
+                    "type": "string"
+                },
+                "vehicleNote": {
+                    "type": "string"
+                },
+                "viewerIsFollowing": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "route.Endpoint": {
+            "type": "object",
+            "properties": {
+                "destinationId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "locationId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "share.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -11715,6 +12564,15 @@ const docTemplate = `{
                 "status": {
                     "type": "integer",
                     "example": 400
+                }
+            }
+        },
+        "share.JoinRequest": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "maxLength": 500
                 }
             }
         }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"hash/crc32"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"os/exec"
@@ -15,6 +16,49 @@ import (
 
 	"Road-To-Destination-BE/module/asset/service"
 )
+
+func TestInspectImageAccepts48MPPhonePhotoAndRejectsOver50MP(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "phone.jpg")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jpeg.Encode(file, image.NewGray(image.Rect(0, 0, 8064, 6048)), nil); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewMediaInspector().InspectFile(t.Context(), path, "image/jpeg"); err != nil {
+		t.Fatalf("48 MP photo rejected: %v", err)
+	}
+
+	// Keep each dimension legal while exceeding the total pixel budget.
+	path = filepath.Join(t.TempDir(), "large.png")
+	file, err = os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, image.NewGray(image.Rect(0, 0, 1, 1))); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	file.Close()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary.BigEndian.PutUint32(data[16:20], 8192)
+	binary.BigEndian.PutUint32(data[20:24], 8192)
+	binary.BigEndian.PutUint32(data[29:33], crc32.ChecksumIEEE(data[12:29]))
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewMediaInspector().InspectFile(t.Context(), path, "image/png"); !errors.Is(err, service.ErrInvalidMedia) {
+		t.Fatalf("over 50 MP: %v", err)
+	}
+}
 
 func TestInspectImageDecodesBytesAndRejectsSpoofedOrTruncatedFiles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "photo.png")

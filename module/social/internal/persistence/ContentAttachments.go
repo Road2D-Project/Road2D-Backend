@@ -9,7 +9,7 @@ import (
 
 // Providers are bound to the same transaction/snapshot as the relation repository.
 type ContentAssetStore interface {
-	ClaimMedia(context.Context, uuid.UUID, []uuid.UUID) error
+	ClaimMedia(context.Context, uuid.UUID, []uuid.UUID, []uuid.UUID) error
 	RetireMedia(context.Context, []uuid.UUID) error
 	ReadMedia(context.Context, []uuid.UUID) (map[uuid.UUID]common.MediaAssetView, error)
 }
@@ -60,7 +60,7 @@ func (a *ContentAttachments) ReplaceAttachments(ctx context.Context, actor, pare
 			removed = append(removed, id)
 		}
 	}
-	if err := a.media.ClaimMedia(ctx, actor, added); err != nil {
+	if err := a.media.ClaimMedia(ctx, actor, added, ids); err != nil {
 		return err
 	}
 	if err := a.media.RetireMedia(ctx, removed); err != nil {

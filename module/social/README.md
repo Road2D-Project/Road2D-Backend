@@ -6,11 +6,11 @@ Social owns publishing, interactions and directed discovery. Friendship and Trip
 
 ## Terminology
 
-Audience is `authenticated`, `followers` or `private`. A Trip attachment is permission-scoped context on an ordinary Post. A root Comment may have direct replies only. A Bookmark is private saved state, not a visibility grant.
+Audience is `authenticated`, `followers` or `private`. Post type is stored as `normal`, `recruitment` or `trip`. A Trip card is permission-scoped context on an attached post. A root Comment may have direct replies only. A Bookmark is private saved state, not a visibility grant.
 
 ## Design
 
-Social is split into six submodules. Each follows the existing
+Social is split into seven submodules. Each follows the existing
 controller → service → repository layout; its `model/request` and
 `model/response` directories contain HTTP DTOs where the submodule needs them.
 
@@ -31,7 +31,7 @@ module/social/
     └── service/
 ```
 
-The module now provides 20 authenticated REST operations through `social.NewSocialModule`,
+The module now provides authenticated REST operations through `social.NewSocialModule`,
 registered in `cmd/server/run`. Each submodule has a controller, service with
 consumer-defined interfaces, and PostgreSQL repository. Common DTOs, validation,
 and signed cursors live in `internal/common`; shared HTTP/persistence adapters live in
@@ -74,8 +74,7 @@ POST post/comment requests require `clientOperationId`. An identical retry retur
 normalized content returns 409, including a comment operation reused on a different
 post. Tombstones retain retry identity and cannot be resurrected by a retry.
 PATCH requires `expectedRevision`; concurrent writes against the same revision
-have one winner. Omitted Post fields are preserved. Explicit null clears `tripId`
-or `locationId`, while body/audience/assetIds cannot be null. An empty replacement
+have one winner. Omitted Post fields are preserved. Post type and attached Trip identity are immutable. Explicit null clears `locationId`; body/audience/assetIds/archive/display fields cannot be null. An empty replacement
 must still leave text, a trip attachment, or at least one media attachment. Text
 limits count Unicode characters.
 
@@ -96,11 +95,7 @@ The composition root in `Social.go` injects factories that bind each adapter to
 the current GORM transaction/snapshot. This preserves Trip-before-Post lock order,
 atomic rollback, and consistent batched context reads without leaking GORM into
 service interfaces.
-Only active members can attach a trip. Viewers without Trip access receive only
-`{"type":"trip","available":false}`, including after Trip deletion. A trip-only
-post is valid. Verified catalog locations can be linked; a catalog link alone
-does not count as post content. Cards return minimal metadata, with no routes,
-roster, invite token, chat, tracking data, storage keys, or private image URLs.
+Only active members can publish attached Trip/recruitment posts. Viewers without Trip access receive only an unavailable card; recruitment posts are hidden entirely when their Trip is unavailable. Trip post cards expose only the selected `tripDisplayFields`, plus the authorized trip id/name. Route endpoints refer to the ordered main branch, never the draft/subbranches. Cards exclude membership, invite tokens, chat, tracking, storage keys and private image URLs. Verified catalog locations can be linked independently; a location tag does not change the stored post type and does not by itself count as content.
 
 Posts accept up to six confirmed, owned image/video `assetIds` in display order.
 An asset-only post is valid. Creation claims assets in the same transaction as
@@ -111,7 +106,7 @@ reused and are queued for deletion. Comment/reply media uses the same lifecycle;
 Conversation also integrates Message attachments through its own consumer adapter. No Social notification worker is introduced.
 
 Comments/replies still require nonempty text, with optional ordered `assetIds`
-(up to six READY owned images/videos, at most 40,000,000 combined bytes). Their responses include `assets`
+(up to six READY owned images/videos, at most 100,000,000 combined bytes). Their responses include `assets`
 using the same media projection as Posts. Comment PATCH accepts `body`, `assetIds`,
 or both plus `expectedRevision`; omit a field to preserve it, use `assetIds: []`
 to detach all, and never send null. Only the comment author can edit; the Post
@@ -167,10 +162,7 @@ rejection, quotas and staging/orphan cleanup belong to [Asset](../asset/README.m
 
 - `PostAudience` supports `authenticated`, `followers`, and `private`.
   Friendship remains independent of Follow and does not grant Social access.
-- A trip attachment belongs to an ordinary post. `TripID` and
-  `HasTripAttachment` are server-owned and excluded from direct model JSON;
-  the response mapper authorizes a trip card or returns an unavailable
-  placeholder. Physical Trip deletion sets the FK to null and retains the flag.
+- `Post.Type` is explicit. Recruitment and Trip posts require a trip; ordinary posts may carry a catalog location tag. The server authorizes every card. Trip deletion through the domain API tombstones associated Trip posts, removes their per-post ratings and queues attachment retirement in the same transaction. Recruitment posts become unavailable and remain in the author's archive. Deleting a post never deletes its Trip.
 - `media_asset` owns object keys and upload state. Social's `post_assets`/`comment_assets` own
   parent linkage and display order; it stores no URL or duplicate storage key.
 - Comments keep tombstones so deleting a root preserves other authors' replies.
@@ -184,6 +176,34 @@ rejection, quotas and staging/orphan cleanup belong to [Asset](../asset/README.m
 
 
 ## API Reference
+
+`GET /v1/users/:userId/followers` and `GET /v1/users/:userId/following`
+accept optional `q` (at most 100 Unicode characters after trimming). Search is
+a case-insensitive literal substring of username or display name, limited to the
+target user's followers/following; `%`, `_`, and backslash are treated literally.
+Omit `q` or send whitespace for the complete list. Use your own user ID for your
+lists, or another user ID for theirs. No new `/me` alias is required.
+
+Both routes return `{items, hasMore, nextCursor}`. Each item includes
+`user: {id, username, displayName, avatarUrl?}` and `followedAt`; an unset display
+name falls back to username, and avatar URLs are freshly signed. Contact
+details, bio, vehicle notes, and storage keys are excluded. Filtering occurs
+before pagination (default 20, maximum 50), and cursors are scoped to the viewer,
+target, direction, and trimmed search query. A different query requires a fresh
+cursor; repeated `q` parameters return 400. Follow search is separate from
+Friend search and does not create a friendship. Profile GET endpoints expose
+follower/following counts and the viewer's follow state.
+
+`GET /v1/posts`, `GET /v1/feed` (home/explore), and `GET /v1/me/bookmarks`
+accept optional `type=normal|recruitment|trip`. The filter uses the stored type. Omitting it returns all currently published types; archived and unavailable recruitment posts are omitted. The old `common`/`experiment` values are no longer accepted.
+Empty, unknown, or repeated types return 400. Visibility and type filtering run
+before pagination; changing type requires a fresh cursor.
+
+`GET /v1/posts` also accepts `authorId`, `tripId`, and `locationId` UUID filters.
+Filters combine with AND; normal posts may carry a location tag without changing type.
+Trip filters still require Trip read permission. A cursor is scoped to the
+viewer and all supplied filters, including location and type. These endpoints
+list posts; there is no keyword/body search parameter.
 
 All paths include `/v1`. The table identifies the read scope; mutation-specific authorship/moderation rules are described above and enforced in services. Removing one's reaction/bookmark does not return inaccessible Post data.
 
@@ -268,8 +288,17 @@ The composition root supplies the configured JWT secret for signed cursor deriva
 
 ## Limitations
 
-The adapter enforces 40,000,000 combined media bytes; Asset owns upload quotas and inspection. Signed URLs remain bearer capabilities until expiry/deletion. There is no inbox notification implementation, friendship-based audience, deep reply nesting or alternative reaction kind. Historical proposals are context rather than guarantees.
+The adapter enforces 100,000,000 combined media bytes; Asset owns upload quotas and inspection. Signed URLs remain bearer capabilities until expiry/deletion. There is no inbox notification implementation, friendship-based audience, deep reply nesting or alternative reaction kind. Historical proposals are context rather than guarantees.
 
 ## References
 
 [Composition](Social.go), [visibility SQL](internal/persistence/Access.go), [projection](internal/persistence/PostViews.go), [shared attachments](internal/persistence/ContentAttachments.go), [Asset authorizer](AssetAccess.go), [integration tests](post/repository/CommentAssetsPostgres_test.go), [runtime operations](../../docs/operations/runtime.md).
+
+
+## Typed publishing, archive and ratings
+
+See [the publishing contract](../../docs/specifications/social-posts.md) for request examples, all Trip display fields, archive management, per-post ratings and deletion behavior. V19 backfills legacy types once, then preserves explicit types. Run the normal migration command before deploying this API version.
+
+`GET /posts?archived=true` is restricted to the caller's own posts; an optional `authorId` must be their id. Published feeds, saved posts and normal post lists omit manual archives and recruitment whose trip is private, closed, full or missing, including for the author. Direct GET is retained for the author to manage those posts; other viewers get 404. `PATCH /posts/{postId}` with `archived` and `expectedRevision` changes only the manual flag. Opening a manual archive does not override Trip eligibility.
+
+`PUT /posts/{postId}/rating` accepts `{ "score": 1..5 }`, returns 204 and upserts one vote per `(postId,userId)`. Eligible voters are active participants in the attached completed Trip and must have Post visibility. Normal/recruitment posts do not accept ratings. `DELETE /posts/{postId}/rating` idempotently removes only the caller's vote, even after access loss. Post responses expose nullable `ratingAverage`, `ratingCount`, nullable `viewerRating`, and `canRate`. Archive preserves votes; deletion removes them.

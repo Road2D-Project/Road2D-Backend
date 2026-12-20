@@ -30,11 +30,14 @@ func (r *TripMemberRepository) mutate(ctx context.Context, tripID uuid.UUID, rem
 	change := func(ctx context.Context) error {
 		return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			var trip model.Trip
-			if err := tx.Select("id").Clauses(clause.Locking{Strength: "UPDATE"}).First(&trip, "id = ?", tripID).Error; err != nil {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&trip, "id = ?", tripID).Error; err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					return ErrTripNotFound
 				}
 				return err
+			}
+			if trip.Status != enum.TripPlanning {
+				return ErrTripRosterLocked
 			}
 			var formerlyActive []uuid.UUID
 			if len(removed) > 0 {
@@ -42,7 +45,7 @@ func (r *TripMemberRepository) mutate(ctx context.Context, tripID uuid.UUID, rem
 					return err
 				}
 			}
-			if err := run(&TripMemberRepository{db: tx}); err != nil {
+			if err := run(&TripMemberRepository{db: tx, rosterLocked: true}); err != nil {
 				return err
 			}
 			return outbox.AppendRosterChange(tx, tripID, formerlyActive)
@@ -54,9 +57,24 @@ func (r *TripMemberRepository) mutate(ctx context.Context, tripID uuid.UUID, rem
 	return change(ctx)
 }
 
+// MembershipTransaction serializes the complete read/check/write decision with
+// trip status updates, token rotations and other membership changes.
+func (r *TripMemberRepository) MembershipTransaction(ctx context.Context, tripID uuid.UUID, run func(*model.Trip, *TripMemberRepository) error) error {
+	return r.mutate(ctx, tripID, nil, func(tx *TripMemberRepository) error {
+		trip, err := NewTripRepository(tx.db).FindTripByID(ctx, tripID)
+		if err != nil {
+			return err
+		}
+		return run(trip, tx)
+	})
+}
+
 func (r *TripMemberRepository) UpdateMember(ctx context.Context, member *model.TripMember) error {
 	if member == nil {
 		return ErrUserNotTripMember
+	}
+	if r != nil && r.rosterLocked {
+		return r.updateMember(ctx, member)
 	}
 	var removed []uuid.UUID
 	if !member.Status.IsActive() {
@@ -66,6 +84,9 @@ func (r *TripMemberRepository) UpdateMember(ctx context.Context, member *model.T
 }
 
 func (r *TripMemberRepository) AddMember(ctx context.Context, userID, tripID uuid.UUID, role enum.TripRole, status enum.MembershipStatus, nickname string, invitor *string) (*model.TripMember, error) {
+	if r != nil && r.rosterLocked {
+		return r.addMember(ctx, userID, tripID, role, status, nickname, invitor)
+	}
 	var member *model.TripMember
 	err := r.mutate(ctx, tripID, nil, func(tx *TripMemberRepository) error {
 		var err error

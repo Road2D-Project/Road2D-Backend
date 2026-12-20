@@ -233,7 +233,7 @@ func TestCreateTripCallerBecomesLeaderAndSeatsMembers(t *testing.T) {
 	trips := &stubTripRecords{}
 	svc := NewTripService(trips, stubUsersByID{byID: map[uuid.UUID]*authModel.User{member.ID: member}}, nil, nil, nil, nil, stubAcceptedFriends{})
 
-	got, created, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	got, created, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           " Ha Giang ",
 		Note:           " helmets ",
@@ -278,7 +278,7 @@ func TestCreateTripReplaysTheSameIdempotencyKey(t *testing.T) {
 		TripType:       bronzeType(),
 		MemberUserIDs:  []uuid.UUID{member.ID, owner.ID, member.ID},
 	}
-	first, inserted, err := svc.CreateTrip(context.Background(), owner, firstBody)
+	first, inserted, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), firstBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestCreateTripReplaysTheSameIdempotencyKey(t *testing.T) {
 	secondBody.Name = "Ha Giang"
 	secondBody.Note = "helmets"
 	secondBody.MemberUserIDs = []uuid.UUID{member.ID}
-	second, replayedInsert, err := svc.CreateTrip(context.Background(), owner, secondBody)
+	second, replayedInsert, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), secondBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestCreateTripRejectsSameKeyWithADifferentBody(t *testing.T) {
 	trips := &stubTripRecords{}
 	svc := NewTripService(trips, stubUsersByID{byID: map[uuid.UUID]*authModel.User{member.ID: member}}, nil, nil, nil, nil, stubAcceptedFriends{})
 	key := uuid.New().String()
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: key,
 		Name:           "Ha Giang",
 		TripType:       bronzeType(),
@@ -315,7 +315,7 @@ func TestCreateTripRejectsSameKeyWithADifferentBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err = svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: key,
 		Name:           "Other road",
 		TripType:       bronzeType(),
@@ -336,7 +336,7 @@ func TestCreateTripReplaysWhenInsertLosesTheKey(t *testing.T) {
 	member.ID = uuid.New()
 	trips := &stubTripRecords{loseKeyOnce: true}
 	svc := NewTripService(trips, stubUsersByID{byID: map[uuid.UUID]*authModel.User{member.ID: member}}, nil, nil, nil, nil, stubAcceptedFriends{})
-	got, inserted, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	got, inserted, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Ha Giang",
 		TripType:       bronzeType(),
@@ -357,7 +357,7 @@ func TestCreateTripConflictWhenInsertLosesToADifferentBody(t *testing.T) {
 	member.ID = uuid.New()
 	trips := &stubTripRecords{clashOnce: true}
 	svc := NewTripService(trips, stubUsersByID{byID: map[uuid.UUID]*authModel.User{member.ID: member}}, nil, nil, nil, nil, stubAcceptedFriends{})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Ha Giang",
 		TripType:       bronzeType(),
@@ -383,11 +383,11 @@ func TestCreateTripSameKeyIsPerOwner(t *testing.T) {
 		TripType:       bronzeType(),
 		MemberUserIDs:  []uuid.UUID{member.ID},
 	}
-	first, _, err := svc.CreateTrip(context.Background(), owner, body)
+	first, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, inserted, err := svc.CreateTrip(context.Background(), other, body)
+	second, inserted, err := svc.CreateTrip(context.Background(), other.AuthIdentity(), body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestCreateTripRequiresIdempotencyKey(t *testing.T) {
 	owner := &authModel.User{Username: "leader"}
 	owner.ID = uuid.New()
 	svc := NewTripService(&stubTripRecords{}, stubUsersByID{}, nil, nil, nil, nil, stubAcceptedFriends{})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		Name:          "Loop",
 		TripType:      bronzeType(),
 		MemberUserIDs: []uuid.UUID{uuid.New()},
@@ -414,7 +414,7 @@ func TestCreateTripRequiresAnotherMember(t *testing.T) {
 	owner := &authModel.User{Username: "leader"}
 	owner.ID = uuid.New()
 	svc := NewTripService(&stubTripRecords{}, stubUsersByID{}, nil, nil, nil, nil, stubAcceptedFriends{})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Loop",
 		TripType:       bronzeType(),
@@ -429,7 +429,7 @@ func TestCreateTripUnknownMemberAborts(t *testing.T) {
 	owner := &authModel.User{Username: "leader"}
 	owner.ID = uuid.New()
 	svc := NewTripService(&stubTripRecords{}, stubUsersByID{}, nil, nil, nil, nil, stubAcceptedFriends{})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Loop",
 		TripType:       bronzeType(),
@@ -448,7 +448,7 @@ func TestCreateTripRejectsTierWithoutPolicy(t *testing.T) {
 	svc := NewTripService(&stubTripRecords{}, stubUsersByID{byID: map[uuid.UUID]*authModel.User{
 		memberID: {Username: "scout"},
 	}}, nil, nil, nil, nil, stubAcceptedFriends{})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Loop",
 		TripType:       &silver,
@@ -472,7 +472,7 @@ func TestCreateTripRejectsRosterPastBronzeLimit(t *testing.T) {
 		users.byID[id] = account
 	}
 	svc := NewTripService(&stubTripRecords{}, users, nil, nil, nil, nil, stubAcceptedFriends{})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Loop",
 		TripType:       bronzeType(),
@@ -583,7 +583,7 @@ func TestForkTripDropsExcludedMembersAndMakesCallerLeader(t *testing.T) {
 		{UserID: drop, Role: enum.TripRoleMember, Status: enum.MembershipActive, Nickname: "drop"},
 	}}
 	svc := NewTripService(trips, nil, roster, stubActiveTripRole{}, nil, nil, stubAcceptedFriends{})
-	got, err := svc.ForkTrip(context.Background(), caller, sourceID, request.ForkTripRequest{
+	got, err := svc.ForkTrip(context.Background(), caller.AuthIdentity(), sourceID, request.ForkTripRequest{
 		ExcludeUserIDs: []uuid.UUID{drop, caller.ID},
 	})
 	if err != nil {
@@ -631,7 +631,7 @@ func TestCreateTripStoresReviewedMainBranch(t *testing.T) {
 		byID: map[uuid.UUID]*model.Location{from.ID: &from, to.ID: &to},
 	}, stubAcceptedFriends{})
 
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Ha Giang",
 		TripType:       bronzeType(),
@@ -672,7 +672,7 @@ func TestCreateTripRejectsMisalignedMainBranch(t *testing.T) {
 	svc := NewTripService(&stubTripRecords{}, stubUsersByID{byID: map[uuid.UUID]*authModel.User{member.ID: member}}, nil, nil, nil, &stubLocations{
 		byID: map[uuid.UUID]*model.Location{from.ID: &from, to.ID: &to},
 	}, stubAcceptedFriends{})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Loop",
 		TripType:       bronzeType(),
@@ -692,7 +692,7 @@ func TestCreateTripRejectsMemberWhoIsNotAFriend(t *testing.T) {
 	svc := NewTripService(&stubTripRecords{}, stubUsersByID{byID: map[uuid.UUID]*authModel.User{member.ID: member}}, nil, nil, nil, nil, stubAcceptedFriends{
 		missing: []uuid.UUID{member.ID},
 	})
-	_, _, err := svc.CreateTrip(context.Background(), owner, request.CreateTripRequest{
+	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Loop",
 		TripType:       bronzeType(),
@@ -801,8 +801,24 @@ func TestForkTripRequiresSourceMembership(t *testing.T) {
 	caller := &authModel.User{Username: "forker"}
 	caller.ID = uuid.New()
 	svc := NewTripService(&stubTripRecords{}, nil, stubRoster{}, stubActiveTripRole{err: repository.ErrUserNotTripMember}, nil, nil, stubAcceptedFriends{})
-	_, err := svc.ForkTrip(context.Background(), caller, uuid.New(), request.ForkTripRequest{})
+	_, err := svc.ForkTrip(context.Background(), caller.AuthIdentity(), uuid.New(), request.ForkTripRequest{})
 	if !errors.Is(err, repository.ErrUserNotTripMember) {
 		t.Fatalf("got %v", err)
 	}
+}
+
+func (s *stubTripRecords) FindTripForViewer(ctx context.Context, tripID, userID uuid.UUID) (*repository.TripViewerRow, error) {
+	trip, err := s.FindTripByID(ctx, tripID)
+	if err != nil {
+		return nil, err
+	}
+	if !trip.Visibility && trip.OwnerID != userID {
+		return nil, repository.ErrTripNotFound
+	}
+	row := &repository.TripViewerRow{Trip: *trip}
+	if trip.OwnerID == userID {
+		role, status := enum.TripRoleLeader, enum.MembershipActive
+		row.MyRole, row.MyMembershipStatus = &role, &status
+	}
+	return row, nil
 }

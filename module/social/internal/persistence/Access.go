@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	postModel "Road-To-Destination-BE/module/social/post/model"
+	"Road-To-Destination-BE/utils/enum"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -13,14 +14,34 @@ import (
 
 // Every Social read uses this predicate, including interaction and saved lists.
 // Callers use the posts alias and apply the predicate before LIMIT.
+// recruitmentEligibleSQL is shared by lists, direct reads and archive management.
+const recruitmentEligibleSQL = `EXISTS (SELECT 1 FROM trips rt WHERE rt.id=posts.trip_id AND rt.visibility AND rt.status='planning'
+ AND (SELECT COUNT(*) FROM trip_members rm WHERE rm.trip_id=rt.id AND rm.status='active') < rt.member_limit)`
+
 func VisiblePosts(db *gorm.DB, viewer uuid.UUID) *gorm.DB {
 	if viewer == uuid.Nil {
 		return db.Where("FALSE")
 	}
-	return db.Where(`posts.deleted_at IS NULL AND posts.author_id IS NOT NULL AND
-		(posts.author_id = ? OR posts.audience = 'authenticated' OR
-		(posts.audience = 'followers' AND EXISTS
-		(SELECT 1 FROM user_follows f WHERE f.follower_id = ? AND f.following_id = posts.author_id)))`, viewer, viewer)
+	return db.Where(`posts.deleted_at IS NULL AND posts.author_id IS NOT NULL AND (
+ posts.author_id=? OR (posts.archived_at IS NULL AND (posts.type <> 'recruitment' OR `+recruitmentEligibleSQL+`) AND (
+ posts.audience='authenticated' OR (posts.audience='followers' AND EXISTS
+ (SELECT 1 FROM user_follows f WHERE f.follower_id=? AND f.following_id=posts.author_id)))))`, viewer, viewer)
+}
+
+// ListedPosts excludes archived content even from its author's regular feeds.
+func ListedPosts(db *gorm.DB, viewer uuid.UUID) *gorm.DB {
+	return VisiblePosts(db, viewer).Where("posts.archived_at IS NULL AND (posts.type <> 'recruitment' OR " + recruitmentEligibleSQL + ")")
+}
+
+func ArchivedPosts(db *gorm.DB, viewer uuid.UUID) *gorm.DB {
+	return VisiblePosts(db, viewer).Where("posts.author_id=? AND (posts.archived_at IS NOT NULL OR (posts.type='recruitment' AND NOT "+recruitmentEligibleSQL+"))", viewer)
+}
+
+func FilterPostType(query *gorm.DB, postType *enum.PostType) *gorm.DB {
+	if postType == nil {
+		return query
+	}
+	return query.Where("posts.type = ?", *postType)
 }
 
 func LockPost(db *gorm.DB, id uuid.UUID) (*postModel.Post, error) {

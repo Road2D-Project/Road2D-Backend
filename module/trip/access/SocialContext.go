@@ -2,8 +2,10 @@
 package access
 
 import (
+	"Road-To-Destination-BE/module/trip/route"
 	"context"
 	"errors"
+	"time"
 
 	"Road-To-Destination-BE/module/trip/model"
 	"Road-To-Destination-BE/utils/enum"
@@ -13,9 +15,19 @@ import (
 )
 
 var ErrContextNotFound = errors.New("trip or catalog context not found")
+var ErrRecruitmentClosed = errors.New("trip is not open for recruitment")
 
 type Reader struct{ db *gorm.DB }
 type TripCard struct {
+	TotalDistance       float64
+	StartTime, EndTime  *time.Time
+	Note                string
+	Visibility          bool
+	MemberLimit         int
+	ActiveMemberCount   int
+	ViewerIsParticipant bool
+	Origin, Destination *route.Endpoint `gorm:"-"`
+
 	ID     uuid.UUID
 	Name   string
 	Status enum.TripStatus
@@ -61,9 +73,22 @@ func (r *Reader) ReadTrips(ctx context.Context, viewer uuid.UUID, ids []uuid.UUI
 	if len(ids) == 0 {
 		return rows, nil
 	}
-	err := r.db.WithContext(ctx).Model(&model.Trip{}).Select("trips.id, trips.name, trips.status").Where("trips.id IN ?", ids).
+	err := r.db.WithContext(ctx).Model(&model.Trip{}).Select(`trips.id, trips.name, trips.status, trips.total_distance, trips.start_time, trips.end_time, trips.note, trips.visibility, trips.member_limit,
+ (SELECT COUNT(*) FROM trip_members m WHERE m.trip_id=trips.id AND m.status='active') AS active_member_count,
+ EXISTS(SELECT 1 FROM trip_members m WHERE m.trip_id=trips.id AND m.user_id=? AND m.status='active') AS viewer_is_participant`, viewer).Where("trips.id IN ?", ids).
 		Where(`trips.visibility OR EXISTS (SELECT 1 FROM trip_members m WHERE m.trip_id = trips.id AND m.user_id = ? AND m.status = 'active')`, viewer).Scan(&rows).Error
-	return rows, err
+	if err != nil {
+		return nil, err
+	}
+	endpoints, err := route.LoadEndpoints(ctx, r.db, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].Origin = endpoints[rows[i].ID].Origin
+		rows[i].Destination = endpoints[rows[i].ID].Destination
+	}
+	return rows, nil
 }
 
 func (r *Reader) LockCatalogLocation(ctx context.Context, id uuid.UUID) error {
@@ -82,4 +107,26 @@ func (r *Reader) ReadLocations(ctx context.Context, ids []uuid.UUID) ([]CatalogC
 	}
 	err := r.db.WithContext(ctx).Model(&model.Location{}).Select("id, name, lat, lng").Where("id IN ? AND is_verified = TRUE", ids).Scan(&rows).Error
 	return rows, err
+}
+
+// LockRecruitment validates an active poster and current public seat availability.
+func (r *Reader) LockRecruitment(ctx context.Context, actor, id uuid.UUID) error {
+	if err := r.LockAttachment(ctx, actor, id); err != nil {
+		return err
+	}
+	var trip model.Trip
+	if err := r.db.WithContext(ctx).First(&trip, "id=?", id).Error; err != nil {
+		return err
+	}
+	if !trip.Visibility || trip.Status != enum.TripPlanning || trip.MemberLimit <= 0 {
+		return ErrRecruitmentClosed
+	}
+	var active int64
+	if err := r.db.WithContext(ctx).Model(&model.TripMember{}).Where("trip_id=? AND status='active'", id).Count(&active).Error; err != nil {
+		return err
+	}
+	if active >= int64(trip.MemberLimit) {
+		return ErrRecruitmentClosed
+	}
+	return nil
 }

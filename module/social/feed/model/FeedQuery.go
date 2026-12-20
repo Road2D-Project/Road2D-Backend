@@ -11,6 +11,7 @@ import (
 type FeedQuery struct {
 	ViewerID uuid.UUID
 	Mode     enum.FeedMode
+	Type     *enum.PostType
 	Cursor   string
 	Limit    int
 }

@@ -54,11 +54,11 @@ func TestTripCreateReplayAndForkHaveIndependentConversations(t *testing.T) {
 		nil, nil, friendRepo.NewFriendshipRepository(db))
 	tier := enum.TripTypeBronze
 	req := request.CreateTripRequest{Name: "Trip chat", IdempotencyKey: uuid.NewString(), TripType: &tier, MemberUserIDs: []uuid.UUID{member.ID}}
-	created, inserted, err := svc.CreateTrip(t.Context(), &owner, req)
+	created, inserted, err := svc.CreateTrip(t.Context(), owner.AuthIdentity(), req)
 	if err != nil || !inserted {
 		t.Fatalf("create trip: inserted=%v err=%v", inserted, err)
 	}
-	replayed, inserted, err := svc.CreateTrip(t.Context(), &owner, req)
+	replayed, inserted, err := svc.CreateTrip(t.Context(), owner.AuthIdentity(), req)
 	if err != nil || inserted || replayed.ID != created.ID {
 		t.Fatalf("replay trip: inserted=%v err=%v", inserted, err)
 	}
@@ -72,7 +72,7 @@ func TestTripCreateReplayAndForkHaveIndependentConversations(t *testing.T) {
 	if err := db.Create(&message).Error; err != nil {
 		t.Fatal(err)
 	}
-	forked, err := svc.ForkTrip(t.Context(), &owner, created.ID, request.ForkTripRequest{})
+	forked, err := svc.ForkTrip(t.Context(), owner.AuthIdentity(), created.ID, request.ForkTripRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

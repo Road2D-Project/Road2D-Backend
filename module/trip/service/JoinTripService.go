@@ -2,6 +2,7 @@ package service
 
 import (
 	authModel "Road-To-Destination-BE/module/authentication/model"
+	"Road-To-Destination-BE/module/share"
 	"Road-To-Destination-BE/module/trip/model"
 	"Road-To-Destination-BE/module/trip/model/response"
 	"Road-To-Destination-BE/module/trip/repository"
@@ -13,28 +14,22 @@ import (
 )
 
 type JoinTripFinder interface {
-	FindTripByInviteToken(ctx context.Context, token string) (*model.Trip, error)
-}
-
-type JoinTripMemberRepository interface {
-	FindMemberById(ctx context.Context, userId uuid.UUID, tripId uuid.UUID) (*model.TripMember, error)
-	UpdateMember(ctx context.Context, member *model.TripMember) error
-	AddMember(ctx context.Context, userId uuid.UUID, tripId uuid.UUID, role enum.TripRole, status enum.MembershipStatus, nickname string, invitorName *string) (*model.TripMember, error)
-	CountActiveMembers(ctx context.Context, tripId uuid.UUID) (int, error)
+	FindTripByID(context.Context, uuid.UUID) (*model.Trip, error)
+	FindTripByInviteToken(context.Context, string) (*model.Trip, error)
 }
 
 type JoinTripService struct {
-	trips   JoinTripFinder
-	members JoinTripMemberRepository
+	trips       JoinTripFinder
+	transaction TripMembershipTransaction
 }
 
-func NewJoinTripService(trips JoinTripFinder, members JoinTripMemberRepository) *JoinTripService {
-	return &JoinTripService{trips: trips, members: members}
+func NewJoinTripService(trips JoinTripFinder, transaction TripMembershipTransaction) *JoinTripService {
+	return &JoinTripService{trips: trips, transaction: transaction}
 }
 
-// Join records a pending request for the trip behind the invite token.
-// A leader or admin still has to approve it before the caller has a seat.
-func (s *JoinTripService) Join(ctx context.Context, user *authModel.User, token string) (*response.TripMemberResponse, error) {
+// Join accepts an invite token for either a public or a private trip. It only
+// creates a request; a leader/admin still has to approve the applicant.
+func (s *JoinTripService) Join(ctx context.Context, user *authModel.AuthUser, token string, message string) (*response.TripMemberResponse, error) {
 	if user == nil {
 		return nil, errors.New("missing current user")
 	}
@@ -42,52 +37,86 @@ func (s *JoinTripService) Join(ctx context.Context, user *authModel.User, token 
 	if err != nil {
 		return nil, err
 	}
-	if err := requireMutableTripRoster(trip); err != nil {
-		return nil, err
-	}
-	active, err := s.members.CountActiveMembers(ctx, trip.ID)
-	if err != nil {
-		return nil, err
-	}
-	if err := seatsFit(active+1, trip.MemberLimit); err != nil {
-		return nil, err
-	}
-	member, err := s.members.FindMemberById(ctx, user.ID, trip.ID)
-	if err != nil && !errors.Is(err, repository.ErrUserNotTripMember) {
-		return nil, err
-	}
-	if member != nil {
-		updated, err := s.reuseMembershipForJoin(ctx, member)
-		if err != nil {
-			return nil, err
-		}
-		return response.FromTripMemberPtr(updated), nil
-	}
-	created, err := s.members.AddMember(ctx, user.ID, trip.ID, enum.TripRoleMember, enum.MembershipPending, user.Username, nil)
-	if err != nil {
-		return nil, err
-	}
-	return response.FromTripMemberPtr(created), nil
+	return s.join(ctx, user, trip.ID, false, token, message)
 }
 
-func (s *JoinTripService) reuseMembershipForJoin(ctx context.Context, member *model.TripMember) (*model.TripMember, error) {
-	switch {
-	case member.Status.IsActive():
-		return nil, repository.ErrAlreadyTripMember
-	case member.Status.IsInvited():
-		return nil, repository.ErrAlreadyInvited
-	case member.Status.IsPending():
-		return nil, repository.ErrJoinRequestPending
-	case member.Status.CanRejoin():
+// JoinPublic supports discovery without exposing or requiring an invite token.
+func (s *JoinTripService) JoinPublic(ctx context.Context, user *authModel.AuthUser, tripID uuid.UUID, message string) (*response.TripMemberResponse, error) {
+	if user == nil {
+		return nil, errors.New("missing current user")
+	}
+	trip, err := s.trips.FindTripByID(ctx, tripID)
+	if err != nil {
+		return nil, err
+	}
+	if !trip.Visibility {
+		return nil, repository.ErrTripNotFound
+	}
+	return s.join(ctx, user, tripID, true, "", message)
+}
+
+func (s *JoinTripService) join(ctx context.Context, user *authModel.AuthUser, tripID uuid.UUID, publicOnly bool, token string, message string) (*response.TripMemberResponse, error) {
+	message, err := share.CleanJoinMessage(message)
+	if err != nil {
+		return nil, err
+	}
+	var result *model.TripMember
+	err = s.transaction(ctx, tripID, func(trip *model.Trip, members TripMembershipStore) error {
+		// Recheck under the trip lock: visibility or token may have changed
+		// between the initial lookup and this transaction.
+		if publicOnly && !trip.Visibility {
+			return repository.ErrTripNotFound
+		}
+		if !publicOnly && trip.InviteToken != token {
+			return repository.ErrInviteNotFound
+		}
+		if err := requireMutableTripRoster(trip); err != nil {
+			return err
+		}
+		member, err := members.FindMemberById(ctx, user.ID, tripID)
+		if err != nil && !errors.Is(err, repository.ErrUserNotTripMember) {
+			return err
+		}
+		if member != nil {
+			switch {
+			case member.Status.IsActive():
+				return repository.ErrAlreadyTripMember
+			case member.Status.IsInvited():
+				return repository.ErrAlreadyInvited
+			case member.Status.IsPending():
+				return repository.ErrJoinRequestPending
+			case !member.Status.CanRejoin():
+				return repository.ErrAlreadyTripMember
+			}
+		}
+		active, err := members.CountActiveMembers(ctx, tripID)
+		if err != nil {
+			return err
+		}
+		if err := seatsFit(active+1, trip.MemberLimit); err != nil {
+			return err
+		}
+		if member == nil {
+			result, err = members.AddMember(ctx, user.ID, tripID, enum.TripRoleMember, enum.MembershipPending, user.Username, nil)
+			if err != nil {
+				return err
+			}
+			result.JoinMessage = message
+			return members.UpdateMember(ctx, result)
+		}
+		member.JoinMessage = message
 		member.InvitorName = nil
 		member.Role = enum.TripRoleMember
 		member.Status = enum.MembershipPending
 		member.JoinedAt = nil
-		if err := s.members.UpdateMember(ctx, member); err != nil {
-			return nil, err
+		if err := members.UpdateMember(ctx, member); err != nil {
+			return err
 		}
-		return member, nil
-	default:
-		return nil, repository.ErrAlreadyTripMember
+		result = member
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
+	return response.FromTripMemberPtr(result), nil
 }

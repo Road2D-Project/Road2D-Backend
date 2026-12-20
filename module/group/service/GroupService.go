@@ -61,7 +61,7 @@ func NewGroupService(
 	}
 }
 
-func (s *GroupService) CreateGroup(ctx context.Context, owner *authModel.User, req request.CreateGroupRequest) (*response.GroupResponse, error) {
+func (s *GroupService) CreateGroup(ctx context.Context, owner *authModel.AuthUser, req request.CreateGroupRequest) (*response.GroupResponse, error) {
 	if owner == nil {
 		return nil, errors.New("missing current user")
 	}

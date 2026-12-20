@@ -22,7 +22,7 @@ import (
 
 // Decoder limits are independent of compressed byte limits: a small compressed
 // image can otherwise request a very large allocation.
-const maxImagePixels int64 = 20000000
+const maxImagePixels int64 = 50000000
 
 type MediaInspector struct{ probePath string }
 

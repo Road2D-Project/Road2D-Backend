@@ -62,7 +62,7 @@ func (r *GroupMemberRepository) UpdateMember(ctx context.Context, member *model.
 		return ErrInternalServerError
 	}
 	result := r.db.WithContext(ctx).Model(member).
-		Select("Role", "Status", "InvitorName", "JoinedAt", "Nickname").
+		Select("JoinMessage", "Role", "Status", "InvitorName", "JoinedAt", "Nickname").
 		Updates(member)
 	if result.Error != nil {
 		return result.Error
@@ -77,8 +77,8 @@ func (r *GroupMemberRepository) InviteMember(ctx context.Context, userId uuid.UU
 	return r.AddNewMember(ctx, userId, groupId, enum.GroupRoleMember, enum.MembershipInvited, &invitorName)
 }
 
-func (r *GroupMemberRepository) RequestJoin(ctx context.Context, userId uuid.UUID, groupId uuid.UUID) (*model.GroupMember, error) {
-	return r.AddNewMember(ctx, userId, groupId, enum.GroupRoleMember, enum.MembershipPending, nil)
+func (r *GroupMemberRepository) RequestJoin(ctx context.Context, userId uuid.UUID, groupId uuid.UUID, message string) (*model.GroupMember, error) {
+	return r.addNewMember(ctx, userId, groupId, enum.GroupRoleMember, enum.MembershipPending, nil, message)
 }
 
 func (r *GroupMemberRepository) ListPendingMembers(ctx context.Context, groupId uuid.UUID) ([]model.GroupMember, error) {
@@ -132,6 +132,10 @@ func (r *GroupMemberRepository) FindGroupActiveMemberRole(ctx context.Context, g
 }
 
 func (r *GroupMemberRepository) AddNewMember(ctx context.Context, userId uuid.UUID, groupId uuid.UUID, role enum.GroupRole, status enum.MembershipStatus, invitorName *string) (*model.GroupMember, error) {
+	return r.addNewMember(ctx, userId, groupId, role, status, invitorName, "")
+}
+
+func (r *GroupMemberRepository) addNewMember(ctx context.Context, userId uuid.UUID, groupId uuid.UUID, role enum.GroupRole, status enum.MembershipStatus, invitorName *string, message string) (*model.GroupMember, error) {
 	if r == nil || r.db == nil {
 		return nil, ErrInternalServerError
 	}
@@ -153,6 +157,7 @@ func (r *GroupMemberRepository) AddNewMember(ctx context.Context, userId uuid.UU
 		return nil, err
 	}
 	member := model.GroupMember{
+		JoinMessage: message,
 		GroupID:     groupId,
 		UserID:      userId,
 		Role:        role,

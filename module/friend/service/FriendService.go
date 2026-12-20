@@ -49,7 +49,7 @@ func NewFriendService(pairs FriendPairStore, directory FriendDirectory, users Us
 
 // SendRequest opens a pending row, accepts it when the other user already
 // asked, or reopens a rejected row.
-func (s *FriendService) SendRequest(ctx context.Context, from *authModel.User, toID uuid.UUID) (*response.FriendRequestResponse, error) {
+func (s *FriendService) SendRequest(ctx context.Context, from *authModel.AuthUser, toID uuid.UUID) (*response.FriendRequestResponse, error) {
 	if from == nil {
 		return nil, errors.New("missing current user")
 	}

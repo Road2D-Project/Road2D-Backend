@@ -69,6 +69,45 @@ func confirmedPostAsset(t *testing.T, db *gorm.DB, actor uuid.UUID) uuid.UUID {
 	return id
 }
 
+func TestPostAccepts50MBImagesUpTo100MBCombinedAndRollsBackOversize(t *testing.T) {
+	db := integrationDatabase(t)
+	actor := integrationUser(t, db)
+	svc := postMediaService(t, db)
+	audience := enum.PostAudienceAuthenticated
+	makeImage := func() uuid.UUID {
+		id := confirmedPostAsset(t, db, actor)
+		if err := db.Model(&assetModel.MediaAsset{}).Where("id = ?", id).Update("size_bytes", 50_000_000).Error; err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	first, second := makeImage(), makeImage()
+	view, err := svc.Create(t.Context(), actor, request.CreatePostRequest{
+		ClientOperationID: uuid.New(), Audience: &audience, AssetIDs: []uuid.UUID{first, second},
+	})
+	if err != nil || len(view.Assets) != 2 {
+		t.Fatalf("two 50 MB photos: %v, assets=%d", err, len(view.Assets))
+	}
+	tooMany := []uuid.UUID{makeImage(), makeImage(), makeImage()}
+	_, err = svc.Update(t.Context(), actor, view.ID, request.UpdatePostRequest{
+		ExpectedRevision: view.Revision,
+		AssetIDs:         common.Optional[[]uuid.UUID]{Present: true, Value: []uuid.UUID{first, second, tooMany[0]}},
+	})
+	if !errors.Is(err, common.ErrInvalidInput) {
+		t.Fatalf("edit ignored retained attachment size: %v", err)
+	}
+	_, err = svc.Create(t.Context(), actor, request.CreatePostRequest{
+		ClientOperationID: uuid.New(), Audience: &audience, AssetIDs: tooMany,
+	})
+	if !errors.Is(err, common.ErrInvalidInput) {
+		t.Fatalf("over 100 MB accepted: %v", err)
+	}
+	var claimed int64
+	if err := db.Model(&assetModel.MediaAsset{}).Where("id IN ? AND claimed_at IS NOT NULL", tooMany).Count(&claimed).Error; err != nil || claimed != 0 {
+		t.Fatalf("oversized post left claimed assets: %d, %v", claimed, err)
+	}
+}
+
 func postMediaReads(tx *gorm.DB) persistence.PostContextReader {
 	media := integration.NewAssetAdapter(assetAccess.NewContentAssets(tx), postMediaSigner{})
 	return mediaReadContext{integration.NewTripAdapter(tripAccess.NewReader(tx)), repository.NewPostAssets(tx, media)}
@@ -127,7 +166,7 @@ func TestPostAssetsAreAtomicOrderedAndInheritedFromParent(t *testing.T) {
 	if err := bookmarks.Set(t.Context(), viewer, post.ID); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := bookmarks.List(t.Context(), viewer, nil, 20)
+	saved, err := bookmarks.List(t.Context(), viewer, nil, nil, 20)
 	if err != nil || len(saved) != 1 || len(saved[0].Assets) != 2 {
 		t.Fatalf("bookmark assets: %v", err)
 	}
@@ -144,7 +183,7 @@ func TestPostAssetsAreAtomicOrderedAndInheritedFromParent(t *testing.T) {
 	if err != nil || len(feed) != 0 {
 		t.Fatalf("private post leaked in feed: %v", err)
 	}
-	saved, err = bookmarks.List(t.Context(), viewer, nil, 20)
+	saved, err = bookmarks.List(t.Context(), viewer, nil, nil, 20)
 	if err != nil || len(saved) != 0 {
 		t.Fatalf("private post leaked in bookmarks: %v", err)
 	}

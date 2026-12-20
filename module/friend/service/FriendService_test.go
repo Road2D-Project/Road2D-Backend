@@ -79,7 +79,7 @@ func account(name string) *authModel.User {
 func TestSendRequestRejectsSelf(t *testing.T) {
 	from := account("ada")
 	svc := NewFriendService(newMemPairs(), nil, stubUsers{})
-	_, err := svc.SendRequest(context.Background(), from, from.ID)
+	_, err := svc.SendRequest(context.Background(), from.AuthIdentity(), from.ID)
 	if !errors.Is(err, repository.ErrCannotFriendSelf) {
 		t.Fatalf("got %v", err)
 	}
@@ -91,14 +91,14 @@ func TestSendThenAcceptMakesFriends(t *testing.T) {
 	pairs := newMemPairs()
 	svc := NewFriendService(pairs, nil, stubUsers{byID: map[uuid.UUID]*authModel.User{to.ID: to, from.ID: from}})
 
-	sent, err := svc.SendRequest(context.Background(), from, to.ID)
+	sent, err := svc.SendRequest(context.Background(), from.AuthIdentity(), to.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sent.Status != enum.FriendStatusPending || sent.UserID != to.ID || sent.Username != "bea" {
 		t.Fatalf("sent = %+v", sent)
 	}
-	_, err = svc.SendRequest(context.Background(), from, to.ID)
+	_, err = svc.SendRequest(context.Background(), from.AuthIdentity(), to.ID)
 	if !errors.Is(err, repository.ErrRequestAlreadySent) {
 		t.Fatalf("second send = %v", err)
 	}
@@ -113,7 +113,7 @@ func TestSendThenAcceptMakesFriends(t *testing.T) {
 	if accepted.Status != enum.FriendStatusAccepted || accepted.Username != "ada" {
 		t.Fatalf("accepted = %+v", accepted)
 	}
-	_, err = svc.SendRequest(context.Background(), from, to.ID)
+	_, err = svc.SendRequest(context.Background(), from.AuthIdentity(), to.ID)
 	if !errors.Is(err, repository.ErrAlreadyFriends) {
 		t.Fatalf("already friends = %v", err)
 	}
@@ -123,10 +123,10 @@ func TestReturnRequestAcceptsPendingPair(t *testing.T) {
 	from := account("ada")
 	to := account("bea")
 	svc := NewFriendService(newMemPairs(), nil, stubUsers{byID: map[uuid.UUID]*authModel.User{to.ID: to, from.ID: from}})
-	if _, err := svc.SendRequest(context.Background(), from, to.ID); err != nil {
+	if _, err := svc.SendRequest(context.Background(), from.AuthIdentity(), to.ID); err != nil {
 		t.Fatal(err)
 	}
-	got, err := svc.SendRequest(context.Background(), to, from.ID)
+	got, err := svc.SendRequest(context.Background(), to.AuthIdentity(), from.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestRejectedRequestCanBeSentAgain(t *testing.T) {
 	to := account("bea")
 	pairs := newMemPairs()
 	svc := NewFriendService(pairs, nil, stubUsers{byID: map[uuid.UUID]*authModel.User{to.ID: to, from.ID: from}})
-	if _, err := svc.SendRequest(context.Background(), from, to.ID); err != nil {
+	if _, err := svc.SendRequest(context.Background(), from.AuthIdentity(), to.ID); err != nil {
 		t.Fatal(err)
 	}
 	rejected, err := svc.Respond(context.Background(), to.ID, from.ID, false)
@@ -150,7 +150,7 @@ func TestRejectedRequestCanBeSentAgain(t *testing.T) {
 	if rejected.Status != enum.FriendStatusRejected {
 		t.Fatalf("status = %s", rejected.Status)
 	}
-	resent, err := svc.SendRequest(context.Background(), to, from.ID)
+	resent, err := svc.SendRequest(context.Background(), to.AuthIdentity(), from.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestCancelAndUnfriend(t *testing.T) {
 	to := account("bea")
 	pairs := newMemPairs()
 	svc := NewFriendService(pairs, nil, stubUsers{byID: map[uuid.UUID]*authModel.User{to.ID: to, from.ID: from}})
-	if _, err := svc.SendRequest(context.Background(), from, to.ID); err != nil {
+	if _, err := svc.SendRequest(context.Background(), from.AuthIdentity(), to.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.CancelRequest(context.Background(), to.ID, from.ID); !errors.Is(err, repository.ErrRequestNotFound) {
@@ -180,7 +180,7 @@ func TestCancelAndUnfriend(t *testing.T) {
 	if err := svc.Unfriend(context.Background(), from.ID, to.ID); !errors.Is(err, repository.ErrNotFriends) {
 		t.Fatalf("unfriend missing = %v", err)
 	}
-	if _, err := svc.SendRequest(context.Background(), from, to.ID); err != nil {
+	if _, err := svc.SendRequest(context.Background(), from.AuthIdentity(), to.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.Respond(context.Background(), to.ID, from.ID, true); err != nil {
@@ -197,7 +197,7 @@ func TestCancelAndUnfriend(t *testing.T) {
 func TestSendRequestUnknownUser(t *testing.T) {
 	from := account("ada")
 	svc := NewFriendService(newMemPairs(), nil, stubUsers{})
-	_, err := svc.SendRequest(context.Background(), from, uuid.New())
+	_, err := svc.SendRequest(context.Background(), from.AuthIdentity(), uuid.New())
 	if !errors.Is(err, repository.ErrUserNotFound) {
 		t.Fatalf("got %v", err)
 	}

@@ -14,6 +14,7 @@ import (
 // tags: GORM treats int-backed enumer zero values (leader/invited) as empty.
 type TripMember struct {
 	utils.Base
+	JoinMessage      string                `json:"-" gorm:"type:varchar(500);not null;default:'';check:chk_trip_join_message,char_length(join_message) <= 500"`
 	TripID           uuid.UUID             `json:"tripId" gorm:"type:uuid;uniqueIndex:idx_trip_user;index;not null" swaggertype:"string" format:"uuid"`
 	Trip             *Trip                 `json:"-" gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;" swaggerignore:"true"`
 	UserID           uuid.UUID             `json:"userId" gorm:"type:uuid;uniqueIndex:idx_trip_user;index;not null" swaggertype:"string" format:"uuid"`

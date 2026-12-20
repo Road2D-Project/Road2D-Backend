@@ -21,13 +21,14 @@ func NewFeedService(reads FeedReader, cursors *common2.CursorCodec) *FeedService
 	return &FeedService{reads: reads, cursors: cursors}
 }
 func (s *FeedService) List(ctx context.Context, query model.FeedQuery) (postResponse.PostListResponse, error) {
-	if query.ViewerID == uuid.Nil || !query.Mode.IsAFeedMode() {
+	if query.ViewerID == uuid.Nil || !query.Mode.IsAFeedMode() || (query.Type != nil && !query.Type.IsAPostType()) {
 		return postResponse.PostListResponse{}, common2.ErrInvalidInput
 	}
 	if err := common2.ValidatePage(common2.PageQuery{Limit: query.Limit, Cursor: query.Cursor}); err != nil {
 		return postResponse.PostListResponse{}, err
 	}
 	scope := "feed/" + query.ViewerID.String() + "/" + query.Mode.String()
+	scope = common2.PostTypeScope(scope, query.Type)
 	key, err := s.cursors.Decode(scope, query.Cursor)
 	if err != nil {
 		return postResponse.PostListResponse{}, err

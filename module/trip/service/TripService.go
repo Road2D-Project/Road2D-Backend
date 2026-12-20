@@ -25,6 +25,7 @@ const (
 type TripRecordRepository interface {
 	CreateTripWithMembers(ctx context.Context, trip *model.Trip, members []model.TripMember, main *model.InitialMainBranch) error
 	FindTripByID(ctx context.Context, id uuid.UUID) (*model.Trip, error)
+	FindTripForViewer(ctx context.Context, tripID, userID uuid.UUID) (*repository.TripViewerRow, error)
 	FindTripByOwnerIdempotencyKey(ctx context.Context, ownerID uuid.UUID, key string) (*model.Trip, error)
 	UpdateTripInfo(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	UpdateInviteToken(ctx context.Context, id uuid.UUID, token string) error
@@ -100,7 +101,7 @@ func NewTripService(
 // membership from this trip's roster.
 // The bool is true only when this call inserted the row. The same owner and
 // idempotency key returns the stored trip when the normalized body still matches.
-func (s *TripService) CreateTrip(ctx context.Context, owner *authModel.User, req request.CreateTripRequest) (*response.TripResponse, bool, error) {
+func (s *TripService) CreateTrip(ctx context.Context, owner *authModel.AuthUser, req request.CreateTripRequest) (*response.TripResponse, bool, error) {
 	if owner == nil {
 		return nil, false, errors.New("missing current user")
 	}
@@ -218,7 +219,7 @@ func (s *TripService) replayCreate(ctx context.Context, ownerID uuid.UUID, key, 
 // ForkTrip opens a new trip owned by the caller. Active members of the source
 // are copied as members, minus excludeUserIds. The route graph is not copied.
 // The new row gets its own idempotency key, so a fork is never a replay of create.
-func (s *TripService) ForkTrip(ctx context.Context, caller *authModel.User, sourceID uuid.UUID, req request.ForkTripRequest) (*response.TripResponse, error) {
+func (s *TripService) ForkTrip(ctx context.Context, caller *authModel.AuthUser, sourceID uuid.UUID, req request.ForkTripRequest) (*response.TripResponse, error) {
 	if caller == nil {
 		return nil, errors.New("missing current user")
 	}
@@ -330,25 +331,22 @@ func (s *TripService) ForkTrip(ctx context.Context, caller *authModel.User, sour
 }
 
 // GetTrip loads the trip by id. A private trip is visible only to an active member.
-func (s *TripService) GetTrip(ctx context.Context, tripID, userID uuid.UUID) (*response.TripResponse, error) {
-	trip, err := s.trips.FindTripByID(ctx, tripID)
+func (s *TripService) GetTrip(ctx context.Context, tripID, userID uuid.UUID) (*response.TripViewerResponse, error) {
+	row, err := s.trips.FindTripForViewer(ctx, tripID, userID)
 	if err != nil {
 		return nil, err
 	}
-	if s.activeRoles == nil {
-		return response.FromTripPtr(trip, nil), nil
+	canRequest := row.Visibility && row.Status == enum.TripPlanning && seatsFit(row.ActiveMemberCount+1, row.MemberLimit) == nil
+	if row.MyMembershipStatus != nil && !row.MyMembershipStatus.CanRejoin() {
+		canRequest = false
 	}
-	role, err := s.activeRoles.FindTripActiveMemberRole(ctx, tripID, userID)
-	if err != nil {
-		if errors.Is(err, repository.ErrUserNotTripMember) {
-			if !trip.Visibility {
-				return nil, repository.ErrTripNotFound
-			}
-			return response.FromTripPtr(trip, nil), nil
-		}
-		return nil, err
-	}
-	return tripResponseWithRole(trip, role), nil
+	return &response.TripViewerResponse{
+		TripResponse: response.FromTrip(&row.Trip, row.MyRole),
+		Origin:       row.Origin, Destination: row.Destination,
+		ActiveMemberCount:  row.ActiveMemberCount,
+		MyMembershipStatus: row.MyMembershipStatus,
+		CanRequestJoin:     canRequest,
+	}, nil
 }
 
 // ListActiveTripsForUser returns trips where the caller currently has an active seat.

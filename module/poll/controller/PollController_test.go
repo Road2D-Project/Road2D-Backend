@@ -34,7 +34,7 @@ func TestInvalidPollBodiesStopBeforeDatabaseAccess(t *testing.T) {
 	for _, body := range []string{`{`, `{}`, `{"question":"Hello","destinationId":"anything"}`, `{} {}`, `{"options":[{"kind":"destination","destinationId":"anything"}]}`} {
 		recorder := httptest.NewRecorder()
 		ctx, _ := gin.CreateTestContext(recorder)
-		ctx.Set("currentUser", &authModel.User{Base: utils.Base{ID: uuid.New()}})
+		ctx.Set("currentUser", (&authModel.User{Base: utils.Base{ID: uuid.New()}}).AuthIdentity())
 		ctx.Params = gin.Params{{Key: "conversationId", Value: uuid.NewString()}}
 		ctx.Request = httptest.NewRequest("POST", "/", strings.NewReader(body))
 		ctrl.HandleCreatePoll()(ctx)
@@ -44,7 +44,7 @@ func TestInvalidPollBodiesStopBeforeDatabaseAccess(t *testing.T) {
 	}
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Set("currentUser", &authModel.User{Base: utils.Base{ID: uuid.New()}})
+	ctx.Set("currentUser", (&authModel.User{Base: utils.Base{ID: uuid.New()}}).AuthIdentity())
 	ctx.Params = gin.Params{{Key: "conversationId", Value: uuid.NewString()}}
 	ctx.Request = httptest.NewRequest("POST", "/", strings.NewReader(`{"question":"`+strings.Repeat("a", 40*1024)+`"}`))
 	ctrl.HandleCreatePoll()(ctx)
@@ -57,7 +57,7 @@ func TestInvalidPollQueriesStopBeforeDatabaseAccess(t *testing.T) {
 	for _, query := range []string{"?limit=", "?limit=0", "?limit=51", "?beforeId=", "?beforeId=bad", "?status=bad", "?limit=1&limit=2"} {
 		recorder := httptest.NewRecorder()
 		ctx, _ := gin.CreateTestContext(recorder)
-		ctx.Set("currentUser", &authModel.User{Base: utils.Base{ID: uuid.New()}})
+		ctx.Set("currentUser", (&authModel.User{Base: utils.Base{ID: uuid.New()}}).AuthIdentity())
 		ctx.Params = gin.Params{{Key: "conversationId", Value: uuid.NewString()}}
 		ctx.Request = httptest.NewRequest("GET", "/"+query, nil)
 		ctrl.HandleListPolls()(ctx)

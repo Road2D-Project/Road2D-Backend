@@ -15,6 +15,11 @@ import (
 // Media stays in the shared media domain; services enforce text/media/trip nonemptiness.
 type Post struct {
 	utils.Base
+	Type              enum.PostType             `json:"type" gorm:"type:varchar(16);not null;check:chk_post_type,type IN ('normal','recruitment','trip')" swaggertype:"string"`
+	RecruitmentType   *enum.PostRecruitmentType `json:"recruitmentType,omitempty" gorm:"type:varchar(16);check:chk_post_recruitment_type,recruitment_type IS NULL OR recruitment_type IN ('driver','passenger','group')" swaggertype:"string"`
+	TripDisplayFields []enum.TripDisplayField   `json:"tripDisplayFields" gorm:"serializer:json;type:jsonb;not null;default:'[]'" swaggertype:"array,string"`
+	ArchivedAt        *time.Time                `json:"archivedAt,omitempty"`
+
 	AuthorID *uuid.UUID        `json:"authorId,omitempty" gorm:"type:uuid;index;uniqueIndex:idx_post_client,priority:1"`
 	Author   *authModel.User   `json:"-" gorm:"foreignKey:AuthorID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;"`
 	Audience enum.PostAudience `json:"audience" gorm:"type:varchar(16);not null;check:chk_post_audience,audience IN ('authenticated','followers','private')" swaggertype:"string"`

@@ -1,9 +1,13 @@
 package service
 
 import (
+	"Road-To-Destination-BE/module/objectStorage"
 	"Road-To-Destination-BE/module/social/follow/model/response"
+	"Road-To-Destination-BE/module/social/follow/repository"
 	common2 "Road-To-Destination-BE/module/social/internal/common"
 	"context"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -13,12 +17,21 @@ type FollowWriter interface {
 	Remove(context.Context, uuid.UUID, uuid.UUID) error
 }
 type FollowReader interface {
-	List(context.Context, uuid.UUID, bool, *common2.Boundary, int) ([]response.FollowListItem, error)
+	List(context.Context, uuid.UUID, bool, string, *common2.Boundary, int) ([]repository.FollowRow, error)
+}
+type FollowAvatarSigner interface {
+	DownloadURL(context.Context, string, string) (string, error)
 }
 type FollowService struct {
 	writes  FollowWriter
 	reads   FollowReader
 	cursors *common2.CursorCodec
+	avatars FollowAvatarSigner
+}
+
+func (s *FollowService) WithAvatarSigner(signer FollowAvatarSigner) *FollowService {
+	s.avatars = signer
+	return s
 }
 
 func NewFollowService(writes FollowWriter, reads FollowReader, cursors *common2.CursorCodec) *FollowService {
@@ -37,8 +50,9 @@ func (s *FollowService) Unfollow(ctx context.Context, actor, target uuid.UUID) e
 	}
 	return s.writes.Remove(ctx, actor, target)
 }
-func (s *FollowService) List(ctx context.Context, actor, target uuid.UUID, followers bool, page common2.PageQuery) (response.FollowListResponse, error) {
-	if actor == uuid.Nil || target == uuid.Nil {
+func (s *FollowService) List(ctx context.Context, actor, target uuid.UUID, followers bool, search string, page common2.PageQuery) (response.FollowListResponse, error) {
+	search = strings.TrimSpace(search)
+	if actor == uuid.Nil || target == uuid.Nil || !utf8.ValidString(search) || utf8.RuneCountInString(search) > 100 || strings.ContainsRune(search, '\x00') {
 		return response.FollowListResponse{}, common2.ErrInvalidInput
 	}
 	if err := common2.ValidatePage(page); err != nil {
@@ -49,13 +63,42 @@ func (s *FollowService) List(ctx context.Context, actor, target uuid.UUID, follo
 		direction = "followers"
 	}
 	scope := "follows/" + actor.String() + "/" + target.String() + "/" + direction
+	if search != "" {
+		scope += "/q/" + search
+	}
 	key, err := s.cursors.Decode(scope, page.Cursor)
 	if err != nil {
 		return response.FollowListResponse{}, err
 	}
-	rows, err := s.reads.List(ctx, target, followers, key, page.Limit+1)
+	rows, err := s.reads.List(ctx, target, followers, search, key, page.Limit+1)
 	if err != nil {
 		return response.FollowListResponse{}, err
 	}
-	return common2.MakePage(s.cursors, scope, rows, page.Limit, func(row response.FollowListItem) common2.Boundary { return row.CursorKey })
+	pageRows, err := common2.MakePage(s.cursors, scope, rows, page.Limit, func(row repository.FollowRow) common2.Boundary {
+		return common2.Boundary{CreatedAt: row.CreatedAt, ID: row.ID}
+	})
+	if err != nil {
+		return response.FollowListResponse{}, err
+	}
+	// Only sign avatars that will actually be included in this page.
+	items := make([]response.FollowListItem, 0, len(pageRows.Items))
+	for _, row := range pageRows.Items {
+		name := row.DisplayName
+		if name == "" {
+			name = row.Username
+		}
+		user := response.FollowUserProfile{ID: row.UserID, Username: row.Username, DisplayName: name}
+		if row.AvatarPath != nil && *row.AvatarPath != "" {
+			if s.avatars == nil || objectStorage.ValidateOwnedPath(row.UserID.String(), *row.AvatarPath) != nil {
+				return response.FollowListResponse{}, common2.ErrMediaUnavailable
+			}
+			url, err := s.avatars.DownloadURL(ctx, objectStorage.AvatarNamespace, *row.AvatarPath)
+			if err != nil {
+				return response.FollowListResponse{}, common2.ErrMediaUnavailable
+			}
+			user.AvatarURL = &url
+		}
+		items = append(items, response.FollowListItem{User: user, FollowedAt: row.CreatedAt, CursorKey: common2.Boundary{CreatedAt: row.CreatedAt, ID: row.ID}})
+	}
+	return response.FollowListResponse{Items: items, HasMore: pageRows.HasMore, NextCursor: pageRows.NextCursor}, nil
 }

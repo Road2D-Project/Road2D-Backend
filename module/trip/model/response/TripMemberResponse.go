@@ -30,8 +30,13 @@ type TripInvitationListResponse struct {
 	Invitations []TripMemberResponse `json:"invitations"`
 }
 
+type TripJoinRequestResponse struct {
+	TripMemberResponse
+	Message string `json:"message"`
+}
+
 type TripJoinRequestListResponse struct {
-	JoinRequests []TripMemberResponse `json:"joinRequests"`
+	JoinRequests []TripJoinRequestResponse `json:"joinRequests"`
 }
 
 func FromTripMember(member *model.TripMember) TripMemberResponse {

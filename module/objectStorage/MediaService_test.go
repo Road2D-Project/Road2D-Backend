@@ -6,11 +6,15 @@ import (
 	"testing"
 )
 
-func TestVideoAndAudioLimitsAtSigningAndConfirmation(t *testing.T) {
+func TestMediaLimitsAtSigningAndConfirmation(t *testing.T) {
+	t.Setenv("MEDIA_MAX_IMAGE_BYTES", "")
 	for _, tc := range []struct {
 		mime, ext string
 		max       int64
 	}{
+		{"image/jpeg", ".jpg", 50_000_000},
+		{"image/png", ".png", 50_000_000},
+		{"image/webp", ".webp", 50_000_000},
 		{"video/mp4", ".mp4", 25_000_000},
 		{"video/webm", ".webm", 25_000_000},
 		{"video/webm; codecs=vp9", ".webm", 25_000_000},

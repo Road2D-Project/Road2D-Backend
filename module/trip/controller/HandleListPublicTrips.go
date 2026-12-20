@@ -9,12 +9,12 @@ import (
 
 var _ = response.TripListResponse{}
 
-// HandleListPublicTrips returns trips with visibility true so someone who is
-// not a member can find them. Private trips are omitted. The invite token is
-// not included.
+// HandleListPublicTrips returns public planning trips that still have room.
+// Closed/full trips are omitted from discovery but remain readable by id.
+// The invite token is not included.
 //
 // @Summary      List public trips
-// @Description  Authenticated callers can browse trips marked public. Private trips are hidden. Invite tokens are never returned.
+// @Description  Authenticated callers can browse public planning trips whose active roster is below memberLimit. Private, closed and full trips are omitted before the result limit. Invite tokens are never returned.
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth

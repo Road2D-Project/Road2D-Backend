@@ -187,8 +187,8 @@ func (r *stubConversationReader) GetConversation(_ context.Context, actor, id uu
 
 type socketUserRepository struct{ users map[string]*authModel.User }
 
-func (r socketUserRepository) FindUserByUsername(_ context.Context, username string) (*authModel.User, error) {
-	return r.users[username], nil
+func (r socketUserRepository) FindAuthUserByUsername(_ context.Context, username string) (*authModel.AuthUser, error) {
+	return r.users[username].AuthIdentity(), nil
 }
 
 func (socketUserRepository) IsLoginSessionRevoked(context.Context, string) (bool, error) {

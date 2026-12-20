@@ -16,8 +16,20 @@ type User struct {
 	// TODO: custom validator
 	NumberPhone string `json:"numberPhone" gorm:"column:number_phone;type:varchar(255);not null" validate:"numeric"`
 	// The existing nullable column now holds a permanent R2 key, never an expiring URL.
-	AvatarPath *string `json:"-" gorm:"column:avatar_url;type:text"`
-	AvatarURL  *string `json:"avatarUrl,omitempty" gorm:"-"`
+	AvatarPath  *string `json:"-" gorm:"column:avatar_url;type:text"`
+	AvatarURL   *string `json:"avatarUrl,omitempty" gorm:"-"`
+	DisplayName string  `json:"displayName" gorm:"column:display_name;type:varchar(100);not null;default:'';check:chk_user_display_name,char_length(display_name) <= 100"`
+	Bio         string  `json:"bio" gorm:"type:varchar(500);not null;default:'';check:chk_user_bio,char_length(bio) <= 500"`
+	VehicleName string  `json:"vehicleName" gorm:"column:vehicle_name;type:varchar(100);not null;default:'';check:chk_user_vehicle_name,char_length(vehicle_name) <= 100"`
+	// VehicleNote may contain a license plate; only an owner's profile DTO exposes it.
+	VehicleNote string `json:"-" gorm:"column:vehicle_note;type:varchar(200);not null;default:'';check:chk_user_vehicle_note,char_length(vehicle_note) <= 200"`
+}
+
+func (user *User) ProfileDisplayName() string {
+	if user.DisplayName != "" {
+		return user.DisplayName
+	}
+	return user.Username
 }
 
 var (

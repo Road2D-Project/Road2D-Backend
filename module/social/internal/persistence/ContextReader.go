@@ -3,8 +3,10 @@ package persistence
 import (
 	"Road-To-Destination-BE/module/social/internal/common"
 	"Road-To-Destination-BE/module/social/post/model/response"
+	"Road-To-Destination-BE/module/trip/route"
 	"Road-To-Destination-BE/utils/enum"
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -12,6 +14,15 @@ import (
 
 // TripSummary is Social's read contract, not a Trip persistence entity.
 type TripSummary struct {
+	TotalDistance       float64
+	StartTime, EndTime  *time.Time
+	Note                string
+	Visibility          bool
+	MemberLimit         int
+	ActiveMemberCount   int
+	ViewerIsParticipant bool
+	Origin, Destination *route.Endpoint
+
 	ID     uuid.UUID
 	Name   string
 	Status enum.TripStatus

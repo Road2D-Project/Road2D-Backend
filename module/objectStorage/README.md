@@ -30,7 +30,7 @@ Object operations are not atomic with PostgreSQL. Content transactions persist d
 
 ## Configuration
 
-See [R2 setup](../../docs/operations/r2-media.md) and [environment template](../../.env.example). Default decimal limits are 5,000,000 bytes/image, 25,000,000/video and 5,000,000/audio. These are per-file limits, not total account quotas.
+See [R2 setup](../../docs/operations/r2-media.md) and [environment template](../../.env.example). Default decimal limits are 50,000,000 bytes/image, 25,000,000/video and 5,000,000/audio. These are per-file limits, not total account quotas.
 
 ## Limitations
 

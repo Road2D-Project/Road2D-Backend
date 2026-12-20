@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"Road-To-Destination-BE/internal/testutil"
 	"Road-To-Destination-BE/module/authentication/model"
 	"Road-To-Destination-BE/module/objectStorage"
+	"Road-To-Destination-BE/module/share/configuration"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -31,7 +33,7 @@ func TestAvatarUploadRequiresSizeAndReturnsSignedHeaders(t *testing.T) {
 	user := &model.User{}
 	user.ID = uuid.New()
 	router := gin.New()
-	router.POST("/avatar", func(c *gin.Context) { c.Set("currentUser", user) }, ctrl.HandleRequestAvatar())
+	router.POST("/avatar", func(c *gin.Context) { c.Set("currentUser", user.AuthIdentity()) }, ctrl.HandleRequestAvatar())
 	for _, tc := range []struct {
 		query  string
 		status int
@@ -74,8 +76,17 @@ func TestMyProfileSignsAvatarWithoutMutatingAuthenticatedRecord(t *testing.T) {
 	user.ID = uuid.New()
 	key := user.ID.String() + "/" + uuid.NewString() + ".png"
 	user.AvatarPath = &key
+	ctrl.db = testutil.Postgres(t)
+	if err := configuration.AutoMigrate(ctrl.db); err != nil {
+		t.Fatal(err)
+	}
+	user.Email = "avatar@example.test"
+	user.Password = "test"
+	if err := ctrl.db.Create(user).Error; err != nil {
+		t.Fatal(err)
+	}
 	router := gin.New()
-	router.GET("/me", func(c *gin.Context) { c.Set("currentUser", user) }, ctrl.HandleMyProfile())
+	router.GET("/me", func(c *gin.Context) { c.Set("currentUser", user.AuthIdentity()) }, ctrl.HandleMyProfile())
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequest("GET", "/me", nil))
 	if recorder.Code != 200 {

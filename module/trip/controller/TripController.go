@@ -128,6 +128,7 @@ func (ctrl *TripController) registerTripRoutes(trips *gin.RouterGroup) {
 func (ctrl *TripController) registerMemberRoutes(trips *gin.RouterGroup) {
 	trips.GET("/invitations", ctrl.HandleListTripInvitations())
 	trips.POST("/join/:token", ctrl.HandleJoinTrip())
+	trips.POST("/:tripId/join", ctrl.HandleJoinPublicTrip())
 	trips.GET("/:tripId/members", ctrl.handleActiveTripRole(), ctrl.HandleListTripMembers())
 	trips.PATCH("/:tripId/members/:userId", ctrl.handleActiveTripRole(), ctrl.HandleUpdateTripMember())
 	trips.DELETE("/:tripId/members/:userId", ctrl.handleActiveTripRole(), ctrl.requireTripRole(enum.TripRoleLeader, enum.TripRoleAdmin), ctrl.HandleKickTripMember())

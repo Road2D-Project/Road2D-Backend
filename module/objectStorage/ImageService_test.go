@@ -124,7 +124,7 @@ func TestConfirmRequiresUploadedObject(t *testing.T) {
 }
 
 func TestConfirmRejectsAndDeletesOversizedImageWithoutChangingRecord(t *testing.T) {
-	storage := &stubStorage{info: ObjectInfo{ContentType: "image/png", SizeBytes: 5_000_001}}
+	storage := &stubStorage{info: ObjectInfo{ContentType: "image/png", SizeBytes: 50_000_001}}
 	records := &stubRecords{path: oldImagePath}
 	svc := NewImageService("avatar", storage, records)
 	_, err := svc.Confirm(context.Background(), "user", testImagePath)

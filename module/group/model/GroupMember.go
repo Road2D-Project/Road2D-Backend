@@ -16,6 +16,7 @@ import (
 // then strconv.ParseInt it on RETURNING.
 type GroupMember struct {
 	utils.Base
+	JoinMessage string                `json:"-" gorm:"type:varchar(500);not null;default:'';check:chk_group_join_message,char_length(join_message) <= 500"`
 	GroupID     uuid.UUID             `json:"groupId" gorm:"type:uuid;uniqueIndex:idx_group_user;index;not null" swaggertype:"string" format:"uuid"`
 	Group       *Group                `json:"-" gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;" swaggerignore:"true"`
 	UserID      uuid.UUID             `json:"userId" gorm:"type:uuid;uniqueIndex:idx_group_user;index;not null" swaggertype:"string" format:"uuid"`

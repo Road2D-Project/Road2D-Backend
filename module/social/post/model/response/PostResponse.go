@@ -9,6 +9,17 @@ import (
 )
 
 type PostResponse struct {
+	Type              enum.PostType             `json:"type" swaggertype:"string"`
+	RecruitmentType   *enum.PostRecruitmentType `json:"recruitmentType,omitempty" swaggertype:"string"`
+	TripDisplayFields []enum.TripDisplayField   `json:"tripDisplayFields" swaggertype:"array,string" enums:"status,totalDistance,startTime,endTime,routeEndpoints,note"`
+	Archived          bool                      `json:"archived"`
+	ArchivedAt        *time.Time                `json:"archivedAt,omitempty"`
+	ArchiveReason     string                    `json:"archiveReason,omitempty"`
+	RatingAverage     *float64                  `json:"ratingAverage" extensions:"x-nullable"`
+	RatingCount       int64                     `json:"ratingCount"`
+	ViewerRating      *int                      `json:"viewerRating" extensions:"x-nullable"`
+	CanRate           bool                      `json:"canRate"`
+
 	Assets              []PostAssetResponse      `json:"assets"`
 	ID                  uuid.UUID                `json:"id"`
 	Author              *common2.UserProfile     `json:"author"`

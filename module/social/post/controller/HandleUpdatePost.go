@@ -10,7 +10,7 @@ import (
 
 // HandleUpdatePost Edit an owned post with an expected revision.
 // @Summary Edit an owned post with an expected revision
-// @Description Omitted fields are preserved. Null clears tripId/locationId only. Text, audience and assetIds cannot be null. assetIds replaces the ordered attachment list; removed assets are queued for deletion. Keep text, a trip attachment or at least one media asset.
+// @Description Omitted fields are preserved. Post type and attached trip identity are immutable. Null clears locationId only. archived=true archives without deleting content/ratings; false removes the manual archive flag (Trip eligibility still applies). tripDisplayFields replaces the Trip card whitelist, including [] to hide all optional fields. recruitmentType can be edited on recruitment posts. Null is rejected for body/audience/assets/archive/display fields. assetIds replaces the ordered attachments; removed assets are retired.
 // @Tags social-post
 // @Produce json
 // @Security BearerAuth

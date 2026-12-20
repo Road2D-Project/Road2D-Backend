@@ -25,19 +25,22 @@ type AssetAdapter struct {
 	signer AssetURLSigner
 }
 
+const maxAttachmentBytes int64 = 100_000_000
+
 func NewAssetAdapter(source AssetSource, signer AssetURLSigner) *AssetAdapter {
 	return &AssetAdapter{source, signer}
 }
-func (a *AssetAdapter) ClaimMedia(ctx context.Context, actor uuid.UUID, ids []uuid.UUID) error {
-	if err := a.source.ClaimAssets(ctx, actor, ids); err != nil {
+func (a *AssetAdapter) ClaimMedia(ctx context.Context, actor uuid.UUID, added, all []uuid.UUID) error {
+	if err := a.source.ClaimAssets(ctx, actor, added); err != nil {
 		return mapAssetError(err)
 	}
 	// Social owns this policy; the shared Asset facade also supports other media.
-	rows, err := a.source.ReadAssets(ctx, ids)
+	// Include retained attachments when checking the final size of an edit.
+	rows, err := a.source.ReadAssets(ctx, all)
 	if err != nil {
 		return mapAssetError(err)
 	}
-	if len(rows) != len(ids) {
+	if len(rows) != len(all) {
 		return common.ErrConflict
 	}
 	for _, row := range rows {
@@ -47,7 +50,7 @@ func (a *AssetAdapter) ClaimMedia(ctx context.Context, actor uuid.UUID, ids []uu
 	}
 	var total int64
 	for _, row := range rows {
-		if row.SizeBytes <= 0 || row.SizeBytes > 40000000-total {
+		if row.SizeBytes <= 0 || row.SizeBytes > maxAttachmentBytes-total {
 			return common.ErrInvalidInput
 		}
 		total += row.SizeBytes

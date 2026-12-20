@@ -14,6 +14,7 @@ import (
 // @Security BearerAuth
 // @Param userId path string true "User UUID" format(uuid)
 // @Param cursor query string false "Opaque, viewer- and query-scoped cursor"
+// @Param q query string false "Username or display name fragment (max 100 characters); literal substring"
 // @Param limit query int false "Page size (1-50)" default(20)
 // @Success 200 {object} response.FollowListResponse
 // @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
@@ -32,7 +33,11 @@ func (ctrl *FollowController) HandleListFollowers() gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		out, err := ctrl.service.List(c.Request.Context(), actor, target, true, page)
+		search, ok := parseFollowSearch(c)
+		if !ok {
+			return
+		}
+		out, err := ctrl.service.List(c.Request.Context(), actor, target, true, search, page)
 		if err != nil {
 			httpx.RespondWithError(c, err)
 			return

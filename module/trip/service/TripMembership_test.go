@@ -13,14 +13,16 @@ import (
 )
 
 type stubMembership struct {
-	trip    *model.Trip
-	member  *model.TripMember
-	pending []model.TripMember
-	added   *model.TripMember
-	updated *model.TripMember
-	kicked  *model.TripMember
-	active  int
-	findErr error
+	trip      *model.Trip
+	member    *model.TripMember
+	pending   []model.TripMember
+	added     *model.TripMember
+	updated   *model.TripMember
+	kicked    *model.TripMember
+	active    int
+	findErr   error
+	actorRole enum.TripRole
+	roleErr   error
 }
 
 func (s *stubMembership) AssignBranch(context.Context, *model.TripMember, uuid.UUID) error {
@@ -100,9 +102,9 @@ func (s *stubRoleCache) DeleteCachedTripMemberRole(context.Context, uuid.UUID, u
 }
 
 func TestMemberInviteStaysPendingUntilApproval(t *testing.T) {
-	store := &stubMembership{trip: &model.Trip{MemberLimit: 15}}
+	store := &stubMembership{trip: &model.Trip{MemberLimit: 15}, actorRole: enum.TripRoleMember}
 	invitor, invited := uuid.New(), uuid.New()
-	got, err := NewInviteTripMemberService(store, store).Invite(context.Background(), invited, uuid.New(), invitor, "ann", enum.TripRoleMember)
+	got, err := NewInviteTripMemberService(store.transaction).Invite(context.Background(), invited, uuid.New(), invitor, "ann")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +115,7 @@ func TestMemberInviteStaysPendingUntilApproval(t *testing.T) {
 
 func TestLeaderInviteWaitsForTheInvitee(t *testing.T) {
 	store := &stubMembership{trip: &model.Trip{MemberLimit: 15}}
-	got, err := NewInviteTripMemberService(store, store).Invite(context.Background(), uuid.New(), uuid.New(), uuid.New(), "lead", enum.TripRoleLeader)
+	got, err := NewInviteTripMemberService(store.transaction).Invite(context.Background(), uuid.New(), uuid.New(), uuid.New(), "lead")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +132,7 @@ func TestAcceptJoinRequestSeatsTheUser(t *testing.T) {
 		active: 2,
 	}
 	cache := &stubRoleCache{}
-	got, err := NewTripJoinRequestService(store, store, cache).Accept(context.Background(), userID, tripID)
+	got, err := NewTripJoinRequestService(store.transaction, store, cache).Accept(context.Background(), uuid.New(), userID, tripID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +147,7 @@ func TestAcceptJoinRequestStopsAtTheCap(t *testing.T) {
 		member: &model.TripMember{Status: enum.MembershipPending, Role: enum.TripRoleMember},
 		active: 15,
 	}
-	_, err := NewTripJoinRequestService(store, store, nil).Accept(context.Background(), uuid.New(), uuid.New())
+	_, err := NewTripJoinRequestService(store.transaction, store, nil).Accept(context.Background(), uuid.New(), uuid.New(), uuid.New())
 	if !errors.Is(err, repository.ErrTripMemberLimit) {
 		t.Fatalf("got %v", err)
 	}
@@ -209,7 +211,7 @@ func TestActiveTripBlocksMemberMutations(t *testing.T) {
 
 	t.Run("invite", func(t *testing.T) {
 		store := newStore(enum.MembershipLeft)
-		_, err := NewInviteTripMemberService(store, store).Invite(context.Background(), targetID, tripID, actorID, "leader", enum.TripRoleLeader)
+		_, err := NewInviteTripMemberService(store.transaction).Invite(context.Background(), targetID, tripID, actorID, "leader")
 		assertTripRosterLocked(t, err)
 		if store.added != nil || store.updated != nil {
 			t.Fatal("active trip invite mutated the roster")
@@ -218,7 +220,7 @@ func TestActiveTripBlocksMemberMutations(t *testing.T) {
 
 	t.Run("join request response", func(t *testing.T) {
 		store := newStore(enum.MembershipPending)
-		_, err := NewTripJoinRequestService(store, store, nil).Accept(context.Background(), targetID, tripID)
+		_, err := NewTripJoinRequestService(store.transaction, store, nil).Accept(context.Background(), actorID, targetID, tripID)
 		assertTripRosterLocked(t, err)
 		if store.updated != nil {
 			t.Fatal("active trip join request mutated the roster")
@@ -227,7 +229,7 @@ func TestActiveTripBlocksMemberMutations(t *testing.T) {
 
 	t.Run("invitation response", func(t *testing.T) {
 		store := newStore(enum.MembershipInvited)
-		_, err := NewTripInvitationService(store, store, nil).Accept(context.Background(), targetID, tripID)
+		_, err := NewTripInvitationService(store.transaction, store, nil).Accept(context.Background(), targetID, tripID)
 		assertTripRosterLocked(t, err)
 		if store.updated != nil {
 			t.Fatal("active trip invitation mutated the roster")
@@ -265,4 +267,16 @@ func assertTripRosterLocked(t *testing.T, err error) {
 	if !errors.Is(err, repository.ErrTripRosterLocked) {
 		t.Fatalf("got %v, want %v", err, repository.ErrTripRosterLocked)
 	}
+}
+
+func (s *stubMembership) transaction(_ context.Context, _ uuid.UUID, run func(*model.Trip, TripMembershipStore) error) error {
+	if s.trip == nil {
+		return repository.ErrTripNotFound
+	}
+	trip := *s.trip
+	return run(&trip, s)
+}
+
+func (s *stubMembership) FindTripActiveMemberRole(context.Context, uuid.UUID, uuid.UUID) (enum.TripRole, error) {
+	return s.actorRole, s.roleErr
 }

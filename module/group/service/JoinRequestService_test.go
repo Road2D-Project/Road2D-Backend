@@ -49,7 +49,7 @@ func (s *stubJoinRequestMembers) UpdateMember(_ context.Context, member *model.G
 	return nil
 }
 
-func (s *stubJoinRequestMembers) RequestJoin(_ context.Context, userId, groupId uuid.UUID) (*model.GroupMember, error) {
+func (s *stubJoinRequestMembers) RequestJoin(_ context.Context, userId, groupId uuid.UUID, message string) (*model.GroupMember, error) {
 	if s.requestErr != nil {
 		return nil, s.requestErr
 	}
@@ -84,7 +84,7 @@ func TestRequestJoinCreatesPendingMembership(t *testing.T) {
 	svc := NewJoinRequestService(repo, nil)
 	userID, groupID := uuid.New(), uuid.New()
 
-	got, err := svc.RequestJoin(context.Background(), userID, groupID)
+	got, err := svc.RequestJoin(context.Background(), userID, groupID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestRequestJoinCreatesPendingMembership(t *testing.T) {
 
 func TestRequestJoinActiveMemberConflicts(t *testing.T) {
 	svc := NewJoinRequestService(&stubJoinRequestMembers{member: &model.GroupMember{Status: enum.MembershipActive}}, nil)
-	_, err := svc.RequestJoin(context.Background(), uuid.New(), uuid.New())
+	_, err := svc.RequestJoin(context.Background(), uuid.New(), uuid.New(), "")
 	if !errors.Is(err, repository.ErrAlreadyGroupMember) {
 		t.Fatalf("got %v", err)
 	}
@@ -106,7 +106,7 @@ func TestRequestJoinActiveMemberConflicts(t *testing.T) {
 
 func TestRequestJoinAlreadyInvitedConflicts(t *testing.T) {
 	svc := NewJoinRequestService(&stubJoinRequestMembers{member: &model.GroupMember{Status: enum.MembershipInvited}}, nil)
-	_, err := svc.RequestJoin(context.Background(), uuid.New(), uuid.New())
+	_, err := svc.RequestJoin(context.Background(), uuid.New(), uuid.New(), "")
 	if !errors.Is(err, repository.ErrAlreadyInvited) {
 		t.Fatalf("got %v", err)
 	}
@@ -121,7 +121,7 @@ func TestRequestJoinReusesRejoinableRow(t *testing.T) {
 	}
 	repo := &stubJoinRequestMembers{member: member}
 	svc := NewJoinRequestService(repo, nil)
-	got, err := svc.RequestJoin(context.Background(), uuid.New(), uuid.New())
+	got, err := svc.RequestJoin(context.Background(), uuid.New(), uuid.New(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

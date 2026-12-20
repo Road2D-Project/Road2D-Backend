@@ -14,8 +14,9 @@ import (
 )
 
 type TripMemberRepository struct {
-	db        *gorm.DB
-	lifecycle TripAccessLifecycle
+	db           *gorm.DB
+	lifecycle    TripAccessLifecycle
+	rosterLocked bool
 }
 
 func (r *TripMemberRepository) AssignBranch(ctx context.Context, member *model.TripMember, branchID uuid.UUID) error {
@@ -113,7 +114,7 @@ func (r *TripMemberRepository) updateMember(ctx context.Context, member *model.T
 		return ErrInternalServerError
 	}
 	result := r.db.WithContext(ctx).Model(member).
-		Select("Role", "Status", "JoinedAt", "Nickname", "InvitorName").
+		Select("JoinMessage", "Role", "Status", "JoinedAt", "Nickname", "InvitorName").
 		Updates(member)
 	if result.Error != nil {
 		return result.Error

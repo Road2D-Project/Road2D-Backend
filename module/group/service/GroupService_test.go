@@ -95,7 +95,7 @@ func TestCreateGroupAddsOwnerAndAdmins(t *testing.T) {
 	groups := &stubGroupRecords{byID: map[uuid.UUID]*model.Group{}}
 	svc := NewGroupService(groups, stubUsersByName{byName: map[string]*authModel.User{"scout": admin}}, nil, nil)
 
-	got, err := svc.CreateGroup(context.Background(), owner, request.CreateGroupRequest{
+	got, err := svc.CreateGroup(context.Background(), owner.AuthIdentity(), request.CreateGroupRequest{
 		Name:           "Ha Giang loop",
 		AdminUsernames: []string{"scout", "leader", "scout"},
 	})
@@ -121,7 +121,7 @@ func TestCreateGroupPersistsPolicy(t *testing.T) {
 	owner.ID = uuid.New()
 	groups := &stubGroupRecords{byID: map[uuid.UUID]*model.Group{}}
 	svc := NewGroupService(groups, stubUsersByName{}, nil, nil)
-	got, err := svc.CreateGroup(context.Background(), owner, request.CreateGroupRequest{
+	got, err := svc.CreateGroup(context.Background(), owner.AuthIdentity(), request.CreateGroupRequest{
 		Name:   "Crew",
 		Policy: "  helmets on  ",
 	})
@@ -151,7 +151,7 @@ func TestCreateGroupUnknownAdminAborts(t *testing.T) {
 	owner := &authModel.User{Username: "leader"}
 	owner.ID = uuid.New()
 	svc := NewGroupService(&stubGroupRecords{}, stubUsersByName{byName: map[string]*authModel.User{}}, nil, nil)
-	_, err := svc.CreateGroup(context.Background(), owner, request.CreateGroupRequest{
+	_, err := svc.CreateGroup(context.Background(), owner.AuthIdentity(), request.CreateGroupRequest{
 		Name:           "Trip",
 		AdminUsernames: []string{"ghost"},
 	})

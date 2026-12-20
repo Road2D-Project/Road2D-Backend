@@ -1,6 +1,7 @@
 package repository
 
 import (
+	socialAccess "Road-To-Destination-BE/module/social/access"
 	"context"
 	"encoding/json"
 	"errors"
@@ -68,6 +69,9 @@ func (r *TripRepository) deleteWithAccess(ctx context.Context, id uuid.UUID) err
 				if err := tx.Create(&outbox.Event{Type: outbox.ConversationDeleted, AggregateID: conversationID, Payload: payload}).Error; err != nil {
 					return err
 				}
+			}
+			if err := socialAccess.DeleteTripPosts(ctx, tx, id); err != nil {
+				return err
 			}
 			return tx.Delete(&trip).Error
 		})

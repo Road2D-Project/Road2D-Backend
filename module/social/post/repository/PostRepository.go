@@ -3,6 +3,7 @@ package repository
 import (
 	common2 "Road-To-Destination-BE/module/social/internal/common"
 	"context"
+	"encoding/json"
 	"errors"
 
 	"Road-To-Destination-BE/module/social/internal/persistence"
@@ -69,8 +70,21 @@ func (r *PostRepository) Insert(ctx context.Context, row *model.Post) error {
 	return nil
 }
 func (r *PostRepository) Update(ctx context.Context, row *model.Post) error {
+	if row.DeletedAt != nil {
+		if err := r.db.WithContext(ctx).Exec("DELETE FROM post_ratings WHERE post_id=?", row.ID).Error; err != nil {
+			return err
+		}
+	}
+	fields, err := json.Marshal(row.TripDisplayFields)
+	if err != nil {
+		return err
+	}
+	if row.TripDisplayFields == nil {
+		fields = []byte("[]")
+	}
 	return r.db.WithContext(ctx).Model(&model.Post{}).Where("id = ?", row.ID).Updates(map[string]any{
 		"body": row.Body, "audience": row.Audience, "trip_id": row.TripID, "has_trip_attachment": row.HasTripAttachment, "location_id": row.LocationID,
+		"archived_at": row.ArchivedAt, "recruitment_type": row.RecruitmentType, "trip_display_fields": string(fields),
 		"revision": row.Revision, "edited_at": row.EditedAt, "deleted_at": row.DeletedAt,
 	}).Error
 }
@@ -96,13 +110,23 @@ func (r *PostRepository) List(ctx context.Context, actor uuid.UUID, filter model
 				return common2.ErrNotFound
 			}
 		}
-		query := persistence.VisiblePosts(tx.Model(&model.Post{}), actor)
+		query := persistence.ListedPosts(tx.Model(&model.Post{}), actor)
+		if filter.Archived {
+			query = persistence.ArchivedPosts(tx.Model(&model.Post{}), actor)
+		}
+		if filter.RecruitmentType != nil {
+			query = query.Where("posts.recruitment_type=?", *filter.RecruitmentType)
+		}
 		if filter.AuthorID != nil {
 			query = query.Where("posts.author_id = ?", *filter.AuthorID)
 		}
 		if filter.TripID != nil {
 			query = query.Where("posts.trip_id = ?", *filter.TripID)
 		}
+		if filter.LocationID != nil {
+			query = query.Where("posts.location_id = ?", *filter.LocationID)
+		}
+		query = persistence.FilterPostType(query, filter.Type)
 		var rows []model.Post
 		if err := persistence.BoundaryQuery(query, "posts.", key, false).Order("posts.created_at DESC, posts.id DESC").Limit(limit).Find(&rows).Error; err != nil {
 			return err

@@ -67,7 +67,7 @@ docs/                  Canonical system contracts, operations and generated API
 - **Social** owns Post/Comment, reactions, private bookmarks, directed follows and visibility-filtered feeds. Trip attachments do not grant Trip access. [Social](module/social/README.md).
 - **Asset / ObjectStorage** separate persistent claim/cleanup/authorization from storage-key operations. [Asset](module/asset/README.md), [adapter](module/objectStorage/README.md), [R2 setup](docs/operations/r2-media.md).
 - **Share/outbox** owns fenced acquisition and retention; producers append events in their domain transactions and Chatting performs live handoff. [Outbox](docs/architecture/outbox.md).
-- **Authentication** owns accounts, JWT/session invalidation and avatar identity. **Group** and **Friend** own their distinct social relationships; friendship does not imply a Social follow or Trip membership. See their [controllers](module/authentication/controller), [Group](module/group) and [Friend](module/friend).
+- **Authentication** owns accounts, editable [user profiles](module/authentication/README.md), JWT/session invalidation and avatar identity. **Group** and **Friend** own their distinct social relationships; friendship does not imply a Social follow or Trip membership. See their [controllers](module/authentication/controller), [Group](module/group) and [Friend](module/friend).
 - **Maps** wraps provider requests/quota and routing integrations. **Mail** owns transactional email delivery/templates. **Share** owns configuration, migration and shared infrastructure. See [Maps](module/maps), [Mail](module/mail) and [Share](module/share).
 
 ## Runtime Processes

@@ -42,6 +42,8 @@ var (
 	_ = request.ConfirmAvatarRequest{}
 	_ = response.AvatarUploadResponse{}
 	_ = response.AvatarURLResponse{}
+	_ = request.UpdateUserProfileRequest{}
+	_ = response.UserProfileResponse{}
 	_ = share.ErrorResponse{}
 )
 
@@ -70,6 +72,7 @@ func (ctrl AuthenticationController) RegisterRoutes(router *gin.RouterGroup) {
 		nodeGroup.POST("/user/register", ctrl.rateLimiter.RequireIPLimiter(), ctrl.HandleRegister())
 		nodeGroup.POST("/user/login", ctrl.rateLimiter.RequireIPLimiter(), ctrl.HandleLogin())
 		nodeGroup.GET("/user/me", auth.RequireAuth(), ctrl.HandleMyProfile())
+		nodeGroup.PATCH("/user/me", auth.RequireAuth(), ctrl.rateLimiter.RequireLimiter(), ctrl.HandleUpdateProfile())
 		nodeGroup.POST("/user/avatar", auth.RequireAuth(), ctrl.HandleRequestAvatar())
 		nodeGroup.POST("/user/avatar/confirm", auth.RequireAuth(), ctrl.HandleConfirmAvatar())
 		nodeGroup.DELETE("/user/avatar", auth.RequireAuth(), ctrl.HandleDeleteAvatar())
@@ -160,13 +163,16 @@ func (ctrl AuthenticationController) HandleLogin() gin.HandlerFunc {
 
 // HandleGetUserProfile godoc
 // @Summary      Get user profile
-// @Description  Return a user by UUID. Password hash is never included.
+// @Description  Return a user profile by UUID, including display name, bio and vehicle name. Email, phone and vehicle notes are owner-only. An unset display name falls back to username. Includes followerCount, followingCount and viewerIsFollowing.
 // @Tags         auth
 // @Produce      json
 // @Param        id   path      string  true  "User UUID"  format(uuid)
-// @Success      200  {object}  model.User
+// @Security     BearerAuth
+// @Success      200  {object}  response.UserProfileResponse
 // @Failure      400  {object}  share.ErrorResponse
+// @Failure      401  {object}  share.ErrorResponse
 // @Failure      404  {object}  share.ErrorResponse
+// @Failure      503  {object}  share.ErrorResponse
 // @Router       /auth/user/{id} [get]
 func (ctrl AuthenticationController) HandleGetUserProfile() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -175,23 +181,7 @@ func (ctrl AuthenticationController) HandleGetUserProfile() gin.HandlerFunc {
 			jsonError(c, http.StatusBadRequest, "invalid user id")
 			return
 		}
-		repo := repository.NewUserRepository(ctrl.db)
-		user, err := repo.FindUserByID(c.Request.Context(), id)
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				jsonError(c, http.StatusNotFound, "user not found")
-				return
-			}
-			jsonError(c, http.StatusBadRequest, err.Error())
-			return
-		}
-		isOwner := user.Username == middleware.GetCurrentUsername(c)
-		if err := ctrl.resolveAvatarURL(c, user); err != nil {
-			mapImageError(c, err)
-			return
-		}
-		c.Header("Cache-Control", "private, no-store")
-		c.JSON(http.StatusOK, response.UserToUserProfileResponse(user, isOwner))
+		ctrl.writeUserProfile(c, id)
 	}
 }
 
@@ -364,12 +354,14 @@ func (ctrl AuthenticationController) HandleResetPassword() gin.HandlerFunc {
 
 // HandleMyProfile godoc
 // @Summary      My profile
-// @Description  Return the authenticated user. Password hash is never included.
+// @Description  Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.
 // @Tags         auth
 // @Produce      json
 // @Security     BearerAuth
-// @Success      200  {object}  model.User
+// @Success      200  {object}  response.UserProfileResponse
 // @Failure      401  {object}  share.ErrorResponse
+// @Failure      404  {object}  share.ErrorResponse
+// @Failure      503  {object}  share.ErrorResponse
 // @Router       /auth/user/me [get]
 func (ctrl AuthenticationController) HandleMyProfile() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -378,14 +370,7 @@ func (ctrl AuthenticationController) HandleMyProfile() gin.HandlerFunc {
 			jsonError(c, http.StatusUnauthorized, "Unauthorized")
 			return
 		}
-		// Keep the authenticated/cached user record free of expiring URLs.
-		view := *user
-		if err := ctrl.resolveAvatarURL(c, &view); err != nil {
-			mapImageError(c, err)
-			return
-		}
-		c.Header("Cache-Control", "private, no-store")
-		c.JSON(http.StatusOK, &view)
+		ctrl.writeUserProfile(c, user.ID)
 	}
 }
 

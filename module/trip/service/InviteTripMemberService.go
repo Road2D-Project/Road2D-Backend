@@ -11,88 +11,71 @@ import (
 	"github.com/google/uuid"
 )
 
-type InviteTripFinder interface {
-	FindTripByID(ctx context.Context, id uuid.UUID) (*model.Trip, error)
+type InviteTripMemberService struct{ transaction TripMembershipTransaction }
+
+func NewInviteTripMemberService(transaction TripMembershipTransaction) *InviteTripMemberService {
+	return &InviteTripMemberService{transaction: transaction}
 }
 
-type InviteTripStore interface {
-	FindMemberById(ctx context.Context, userId uuid.UUID, tripId uuid.UUID) (*model.TripMember, error)
-	UpdateMember(ctx context.Context, member *model.TripMember) error
-	AddMember(ctx context.Context, userId uuid.UUID, tripId uuid.UUID, role enum.TripRole, status enum.MembershipStatus, nickname string, invitorName *string) (*model.TripMember, error)
-	CountActiveMembers(ctx context.Context, tripId uuid.UUID) (int, error)
-}
-
-type InviteTripMemberService struct {
-	trips   InviteTripFinder
-	members InviteTripStore
-}
-
-func NewInviteTripMemberService(trips InviteTripFinder, members InviteTripStore) *InviteTripMemberService {
-	return &InviteTripMemberService{trips: trips, members: members}
-}
-
-// Invite lets any active member name a user id. A leader or admin invite waits
-// for the invitee to accept. A member invite stays pending until a leader or
-// admin approves it. Friend checks apply only when a trip is created; this
-// later invite still does not require an accepted friendship.
-func (s *InviteTripMemberService) Invite(ctx context.Context, invitedUserID, tripID, invitorID uuid.UUID, invitorName string, invitorRole enum.TripRole) (*response.TripMemberResponse, error) {
+// Invite checks the inviter's current role under the trip lock. A member's
+// suggestion requires staff approval, then the invitee's own acceptance.
+func (s *InviteTripMemberService) Invite(ctx context.Context, invitedUserID, tripID, invitorID uuid.UUID, invitorName string) (*response.TripMemberResponse, error) {
 	if invitedUserID == invitorID {
 		return nil, repository.ErrCannotInviteSelf
 	}
-	trip, err := s.trips.FindTripByID(ctx, tripID)
-	if err != nil {
-		return nil, err
-	}
-	if err := requireMutableTripRoster(trip); err != nil {
-		return nil, err
-	}
-	active, err := s.members.CountActiveMembers(ctx, tripID)
-	if err != nil {
-		return nil, err
-	}
-	if err := seatsFit(active+1, trip.MemberLimit); err != nil {
-		return nil, err
-	}
-	status := enum.MembershipPending
-	if invitorRole.CanManageMembers() {
-		status = enum.MembershipInvited
-	}
-	member, err := s.members.FindMemberById(ctx, invitedUserID, tripID)
-	if err != nil && !errors.Is(err, repository.ErrUserNotTripMember) {
-		return nil, err
-	}
-	if member != nil {
-		updated, err := s.reuseMembershipForInvite(ctx, member, invitorName, status)
-		if err != nil {
-			return nil, err
+	var result *model.TripMember
+	err := s.transaction(ctx, tripID, func(trip *model.Trip, members TripMembershipStore) error {
+		if err := requireMutableTripRoster(trip); err != nil {
+			return err
 		}
-		return response.FromTripMemberPtr(updated), nil
-	}
-	created, err := s.members.AddMember(ctx, invitedUserID, tripID, enum.TripRoleMember, status, "", &invitorName)
-	if err != nil {
-		return nil, err
-	}
-	return response.FromTripMemberPtr(created), nil
-}
-
-func (s *InviteTripMemberService) reuseMembershipForInvite(ctx context.Context, member *model.TripMember, invitorName string, status enum.MembershipStatus) (*model.TripMember, error) {
-	switch {
-	case member.Status.IsActive():
-		return nil, repository.ErrAlreadyTripMember
-	case member.Status.IsInvited():
-		return nil, repository.ErrAlreadyInvited
-	case member.Status.IsPending():
-		return nil, repository.ErrJoinRequestPending
-	case member.Status.CanRejoin():
+		role, err := members.FindTripActiveMemberRole(ctx, tripID, invitorID)
+		if err != nil {
+			return err
+		}
+		member, err := members.FindMemberById(ctx, invitedUserID, tripID)
+		if err != nil && !errors.Is(err, repository.ErrUserNotTripMember) {
+			return err
+		}
+		if member != nil {
+			switch {
+			case member.Status.IsActive():
+				return repository.ErrAlreadyTripMember
+			case member.Status.IsInvited():
+				return repository.ErrAlreadyInvited
+			case member.Status.IsPending():
+				return repository.ErrJoinRequestPending
+			case !member.Status.CanRejoin():
+				return repository.ErrAlreadyTripMember
+			}
+		}
+		active, err := members.CountActiveMembers(ctx, tripID)
+		if err != nil {
+			return err
+		}
+		if err := seatsFit(active+1, trip.MemberLimit); err != nil {
+			return err
+		}
+		status := enum.MembershipPending
+		if role.CanManageMembers() {
+			status = enum.MembershipInvited
+		}
+		if member == nil {
+			result, err = members.AddMember(ctx, invitedUserID, tripID, enum.TripRoleMember, status, "", &invitorName)
+			return err
+		}
+		member.JoinMessage = ""
 		member.InvitorName = &invitorName
 		member.Role = enum.TripRoleMember
 		member.Status = status
 		member.JoinedAt = nil
-		if err := s.members.UpdateMember(ctx, member); err != nil {
-			return nil, err
+		if err := members.UpdateMember(ctx, member); err != nil {
+			return err
 		}
-		return member, nil
-	default:
-		return nil, repository.ErrAlreadyTripMember
+		result = member
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
+	return response.FromTripMemberPtr(result), nil
 }

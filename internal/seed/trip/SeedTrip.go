@@ -73,7 +73,7 @@ func Seed(ctx context.Context, db *gorm.DB, redisClient *redis.Client, opts Opti
 		tripRepo.NewLocationRepository(db),
 		friendRepo.NewFriendshipRepository(db),
 	)
-	createdTrip, _, err := trips.CreateTrip(ctx, owner, tripRequest.CreateTripRequest{
+	createdTrip, _, err := trips.CreateTrip(ctx, owner.AuthIdentity(), tripRequest.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           opts.Name,
 		Note:           opts.Note,

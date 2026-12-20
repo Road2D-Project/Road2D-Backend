@@ -12,7 +12,8 @@ package enum
 // approve join requests, and kick members. Cannot delete the trip, kick the
 // leader or another admin, or change roles.
 // member — May read the trip, leave, invite a user (that invite stays pending
-// until a leader or admin approves), or request to join via the invite link.
+// until staff approval, then invitee consent). Outsiders can request to join
+// a public trip by id or either visibility through a valid invite link.
 // Cannot edit the trip or approve members.
 //
 //go:generate go tool enumer -type=TripRole -json -text -sql -trimprefix=TripRole -transform=lower

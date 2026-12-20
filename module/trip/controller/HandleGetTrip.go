@@ -13,12 +13,12 @@ var _ = response.TripResponse{}
 // is hidden from everyone else. A public trip is readable without a seat.
 //
 // @Summary      Get trip
-// @Description  Returns trip info without the invite token. Active members get myRole. Private trips are 404 for non-members. Public trips are readable by any authenticated user.
+// @Description  Returns trip info, origin/destination from the ordered main branch (null before routing), activeMemberCount, myMembershipStatus (null for a non-member) and canRequestJoin for the public join action. Active members get myRole. Private trips are 404 for non-members. Public trips remain readable after recruitment closes. Admission is rechecked when sending a join request. Invite tokens are never returned.
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth
 // @Param        tripId  path      string  true  "Trip UUID"  format(uuid)
-// @Success      200     {object}  response.TripResponse
+// @Success      200     {object}  response.TripViewerResponse
 // @Failure      400     {object}  share.ErrorResponse
 // @Failure      401     {object}  share.ErrorResponse
 // @Failure      404     {object}  share.ErrorResponse
