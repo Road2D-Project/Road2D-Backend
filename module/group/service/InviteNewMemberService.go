@@ -56,6 +56,7 @@ func (s *InviteNewMemberService) reuseMembershipForInvite(ctx context.Context, m
 	case member.Status.IsPending():
 		return nil, repository.ErrJoinRequestPending
 	case member.Status.CanRejoin():
+		member.JoinMessage = ""
 		member.InvitorName = &invitorName
 		member.Role = enum.GroupRoleMember
 		member.Status = enum.MembershipInvited

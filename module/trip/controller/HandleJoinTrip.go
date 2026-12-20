@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/share"
 	"Road-To-Destination-BE/module/trip/model/response"
 	"net/http"
 	"strings"
@@ -15,8 +16,10 @@ var _ = response.TripMemberResponse{}
 // request. A leader or admin must approve it before the caller has a seat.
 //
 // @Summary      Request to join a trip via invite link
-// @Description  Authenticated caller opens a pending join request for the invite token. A leader or admin approves it. Already-active members, existing invites, and a full trip return 409.
+// @Description  Authenticated caller opens a pending request for a public or private planning trip using its invite token. A leader/admin approves it. Closed/full trips or existing active/invited/pending memberships return 409. The token is revalidated under the trip lock.
 // @Tags         trips
+// @Accept json
+// @Param body body share.JoinRequest false "Optional introduction, at most 500 characters"
 // @Produce      json
 // @Security     BearerAuth
 // @Param        token  path      string  true  "Invite token (UUID)"
@@ -37,7 +40,11 @@ func (ctrl *TripController) HandleJoinTrip() gin.HandlerFunc {
 			jsonError(c, http.StatusBadRequest, "invalid invite token")
 			return
 		}
-		joined, err := ctrl.joinTripService().Join(c.Request.Context(), user, token)
+		message, valid := share.DecodeJoinMessage(c)
+		if !valid {
+			return
+		}
+		joined, err := ctrl.joinTripService().Join(c.Request.Context(), user, token, message)
 		if err != nil {
 			mapTripError(c, err)
 			return

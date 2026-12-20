@@ -13,7 +13,7 @@ var _ = response.TripMemberResponse{}
 // the caller. Accepting takes a seat only while the trip is under its cap.
 //
 // @Summary      Accept or decline a trip invitation
-// @Description  The invited user responds with ?action=accept|reject. Accept seats them as a member when the trip is not full.
+// @Description  Planning trips only. The invited user responds with ?action=accept|reject. Accept takes a seat after checking capacity in the same transaction. Invitations do not reserve seats. A repeated decision returns 409.
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth

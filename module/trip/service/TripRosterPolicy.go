@@ -15,14 +15,12 @@ type TripRosterFinder interface {
 
 // requireMutableTripRoster keeps every membership mutation behind one policy.
 //
-// Future policy may allow explicit join and kick operations while a trip is
-// active. Keep that exception narrow: realtime room membership and recovery
-// state must be updated atomically before those operations bypass this guard.
+// Admission and roster edits are only available while the trip is planning.
 func requireMutableTripRoster(trip *model.Trip) error {
 	if trip == nil {
 		return repository.ErrTripNotFound
 	}
-	if trip.Status == enum.TripActive {
+	if trip.Status != enum.TripPlanning {
 		return repository.ErrTripRosterLocked
 	}
 	return nil

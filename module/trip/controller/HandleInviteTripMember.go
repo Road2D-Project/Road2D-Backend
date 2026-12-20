@@ -11,10 +11,10 @@ var _ = response.TripMemberResponse{}
 
 // HandleInviteTripMember names a user to add. Friend checks apply when the
 // trip is created, not on this later invite. A leader or admin invite waits
-// for the invitee. A member invite waits for a leader or admin to approve it.
+// for the invitee. A member invite needs staff approval, then invitee consent.
 //
 // @Summary      Invite a user to a trip
-// @Description  Any active member may invite by user id. Leader or admin invites are status invited (the invitee accepts). Member invites are status pending until a leader or admin approves. Accepted-friend checks apply on trip create only, not on this invite.
+// @Description  Planning trips only. Any active member may invite by user id. Leader/admin invites are invited; member suggestions are pending. Staff approval changes a suggestion to invited, then the invitee must accept. Pending/invited rows do not reserve seats. Accepted-friend checks apply on trip create only.
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth
@@ -41,12 +41,7 @@ func (ctrl *TripController) HandleInviteTripMember() gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		role, ok := currentTripRole(c)
-		if !ok {
-			jsonError(c, http.StatusForbidden, "trip role is missing")
-			return
-		}
-		created, err := ctrl.inviteTripMemberService().Invite(c.Request.Context(), targetID, tripID, user.ID, user.Username, role)
+		created, err := ctrl.inviteTripMemberService().Invite(c.Request.Context(), targetID, tripID, user.ID, user.Username)
 		if err != nil {
 			mapTripError(c, err)
 			return

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/share"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -10,6 +11,8 @@ import (
 // @Summary      Request to join a group
 // @Description  The caller creates a pending join request. Owner/admin later accept or reject it. Reuses a left/rejected/kicked membership row.
 // @Tags         groups
+// @Accept json
+// @Param body body share.JoinRequest false "Optional introduction, at most 500 characters"
 // @Produce      json
 // @Security     BearerAuth
 // @Param        groupId  path      string  true  "Group UUID"  format(uuid)
@@ -29,7 +32,11 @@ func (ctrl *GroupController) HandleJoinGroup() gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		created, err := ctrl.joinRequestService().RequestJoin(c.Request.Context(), user.ID, groupId)
+		message, valid := share.DecodeJoinMessage(c)
+		if !valid {
+			return
+		}
+		created, err := ctrl.joinRequestService().RequestJoin(c.Request.Context(), user.ID, groupId, message)
 		if err != nil {
 			mapGroupError(c, err)
 			return

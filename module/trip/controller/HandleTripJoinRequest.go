@@ -9,11 +9,11 @@ import (
 
 var _ = response.TripMemberResponse{}
 
-// HandleTripJoinRequest approves or rejects a pending add. Accept seats the
-// user as a member when the trip is still under its cap.
+// HandleTripJoinRequest approves or rejects a pending request. A self-request
+// takes a seat; a member suggestion becomes an invitation awaiting consent.
 //
 // @Summary      Approve or reject a trip join request
-// @Description  Leader or admin. ?action=accept seats the user; reject sets status rejected. Accept fails with 409 when the member limit is already full.
+// @Description  Planning trips only; current leader/admin role is rechecked in the transaction. action=accept activates a self-request, or changes a member suggestion to invited so the invitee can accept. reject sets rejected. Acceptance fails with 409 if full. Repeated decisions return 409.
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth
@@ -29,7 +29,8 @@ var _ = response.TripMemberResponse{}
 // @Router       /trips/{tripId}/join-requests/{userId} [post]
 func (ctrl *TripController) HandleTripJoinRequest() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if currentUserOrAbort(c) == nil {
+		actor := currentUserOrAbort(c)
+		if actor == nil {
 			return
 		}
 		tripID, ok := parseTripID(c)
@@ -50,9 +51,9 @@ func (ctrl *TripController) HandleTripJoinRequest() gin.HandlerFunc {
 			err     error
 		)
 		if action == membershipActionAccept {
-			updated, err = svc.Accept(c.Request.Context(), userID, tripID)
+			updated, err = svc.Accept(c.Request.Context(), actor.ID, userID, tripID)
 		} else {
-			updated, err = svc.Reject(c.Request.Context(), userID, tripID)
+			updated, err = svc.Reject(c.Request.Context(), actor.ID, userID, tripID)
 		}
 		if err != nil {
 			mapTripError(c, err)

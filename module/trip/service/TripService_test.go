@@ -806,3 +806,19 @@ func TestForkTripRequiresSourceMembership(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func (s *stubTripRecords) FindTripForViewer(ctx context.Context, tripID, userID uuid.UUID) (*repository.TripViewerRow, error) {
+	trip, err := s.FindTripByID(ctx, tripID)
+	if err != nil {
+		return nil, err
+	}
+	if !trip.Visibility && trip.OwnerID != userID {
+		return nil, repository.ErrTripNotFound
+	}
+	row := &repository.TripViewerRow{Trip: *trip}
+	if trip.OwnerID == userID {
+		role, status := enum.TripRoleLeader, enum.MembershipActive
+		row.MyRole, row.MyMembershipStatus = &role, &status
+	}
+	return row, nil
+}

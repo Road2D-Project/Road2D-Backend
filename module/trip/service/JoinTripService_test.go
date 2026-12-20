@@ -63,7 +63,7 @@ func TestJoinTripInsertsNewMember(t *testing.T) {
 	members := &stubJoinMembers{}
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
-	got, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token)
+	got, err := NewJoinTripService(trips, joinTransaction(trips, members)).Join(context.Background(), user.AuthIdentity(), token, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestJoinTripReactivatesLeftMember(t *testing.T) {
 	user := &authModel.User{Username: "scout"}
 	user.ID = userID
 
-	if _, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token); err != nil {
+	if _, err := NewJoinTripService(trips, joinTransaction(trips, members)).Join(context.Background(), user.AuthIdentity(), token, ""); err != nil {
 		t.Fatal(err)
 	}
 	if members.updated == nil || members.updated.Status != enum.MembershipPending {
@@ -103,7 +103,7 @@ func TestJoinTripRejectsActiveMember(t *testing.T) {
 	members := &stubJoinMembers{member: &model.TripMember{Status: enum.MembershipActive}}
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
-	_, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token)
+	_, err := NewJoinTripService(trips, joinTransaction(trips, members)).Join(context.Background(), user.AuthIdentity(), token, "")
 	if !errors.Is(err, repository.ErrAlreadyTripMember) {
 		t.Fatalf("got %v", err)
 	}
@@ -112,8 +112,8 @@ func TestJoinTripRejectsActiveMember(t *testing.T) {
 func TestJoinTripUnknownToken(t *testing.T) {
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
-	_, err := NewJoinTripService(&stubTripRecords{byToken: map[string]*model.Trip{}}, &stubJoinMembers{}).
-		Join(context.Background(), user.AuthIdentity(), uuid.New().String())
+	_, err := NewJoinTripService(&stubTripRecords{byToken: map[string]*model.Trip{}}, nil).
+		Join(context.Background(), user.AuthIdentity(), uuid.New().String(), "")
 	if !errors.Is(err, repository.ErrInviteNotFound) {
 		t.Fatalf("got %v", err)
 	}
@@ -124,7 +124,7 @@ func TestJoinTripRefusesWhenFull(t *testing.T) {
 	trips := &stubTripRecords{byToken: map[string]*model.Trip{token: {InviteToken: token, MemberLimit: 15}}}
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
-	_, err := NewJoinTripService(trips, &stubJoinMembers{active: 15}).Join(context.Background(), user.AuthIdentity(), token)
+	_, err := NewJoinTripService(trips, joinTransaction(trips, &stubJoinMembers{active: 15})).Join(context.Background(), user.AuthIdentity(), token, "")
 	if !errors.Is(err, repository.ErrTripMemberLimit) {
 		t.Fatalf("got %v", err)
 	}
@@ -140,11 +140,34 @@ func TestJoinTripRefusesWhileTripIsActive(t *testing.T) {
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
 
-	_, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token)
+	_, err := NewJoinTripService(trips, joinTransaction(trips, members)).Join(context.Background(), user.AuthIdentity(), token, "")
 	if !errors.Is(err, repository.ErrTripRosterLocked) {
 		t.Fatalf("got %v, want %v", err, repository.ErrTripRosterLocked)
 	}
 	if members.added != nil || members.updated != nil {
 		t.Fatal("active trip join mutated the roster")
 	}
+}
+
+func joinTransaction(trips *stubTripRecords, members *stubJoinMembers) TripMembershipTransaction {
+	return func(_ context.Context, id uuid.UUID, run func(*model.Trip, TripMembershipStore) error) error {
+		trip := trips.byID[id]
+		if trip == nil {
+			for _, candidate := range trips.byToken {
+				if candidate.ID == id {
+					trip = candidate
+					break
+				}
+			}
+		}
+		if trip == nil {
+			return repository.ErrTripNotFound
+		}
+		copied := *trip
+		return run(&copied, members)
+	}
+}
+
+func (s *stubJoinMembers) FindTripActiveMemberRole(context.Context, uuid.UUID, uuid.UUID) (enum.TripRole, error) {
+	return 0, repository.ErrUserNotTripMember
 }

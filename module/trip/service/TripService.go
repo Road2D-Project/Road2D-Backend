@@ -25,6 +25,7 @@ const (
 type TripRecordRepository interface {
 	CreateTripWithMembers(ctx context.Context, trip *model.Trip, members []model.TripMember, main *model.InitialMainBranch) error
 	FindTripByID(ctx context.Context, id uuid.UUID) (*model.Trip, error)
+	FindTripForViewer(ctx context.Context, tripID, userID uuid.UUID) (*repository.TripViewerRow, error)
 	FindTripByOwnerIdempotencyKey(ctx context.Context, ownerID uuid.UUID, key string) (*model.Trip, error)
 	UpdateTripInfo(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	UpdateInviteToken(ctx context.Context, id uuid.UUID, token string) error
@@ -330,25 +331,22 @@ func (s *TripService) ForkTrip(ctx context.Context, caller *authModel.AuthUser, 
 }
 
 // GetTrip loads the trip by id. A private trip is visible only to an active member.
-func (s *TripService) GetTrip(ctx context.Context, tripID, userID uuid.UUID) (*response.TripResponse, error) {
-	trip, err := s.trips.FindTripByID(ctx, tripID)
+func (s *TripService) GetTrip(ctx context.Context, tripID, userID uuid.UUID) (*response.TripViewerResponse, error) {
+	row, err := s.trips.FindTripForViewer(ctx, tripID, userID)
 	if err != nil {
 		return nil, err
 	}
-	if s.activeRoles == nil {
-		return response.FromTripPtr(trip, nil), nil
+	canRequest := row.Visibility && row.Status == enum.TripPlanning && seatsFit(row.ActiveMemberCount+1, row.MemberLimit) == nil
+	if row.MyMembershipStatus != nil && !row.MyMembershipStatus.CanRejoin() {
+		canRequest = false
 	}
-	role, err := s.activeRoles.FindTripActiveMemberRole(ctx, tripID, userID)
-	if err != nil {
-		if errors.Is(err, repository.ErrUserNotTripMember) {
-			if !trip.Visibility {
-				return nil, repository.ErrTripNotFound
-			}
-			return response.FromTripPtr(trip, nil), nil
-		}
-		return nil, err
-	}
-	return tripResponseWithRole(trip, role), nil
+	return &response.TripViewerResponse{
+		TripResponse: response.FromTrip(&row.Trip, row.MyRole),
+		Origin:       row.Origin, Destination: row.Destination,
+		ActiveMemberCount:  row.ActiveMemberCount,
+		MyMembershipStatus: row.MyMembershipStatus,
+		CanRequestJoin:     canRequest,
+	}, nil
 }
 
 // ListActiveTripsForUser returns trips where the caller currently has an active seat.

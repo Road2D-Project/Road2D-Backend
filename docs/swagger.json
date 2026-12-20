@@ -3282,6 +3282,9 @@
                     }
                 ],
                 "description": "The caller creates a pending join request. Owner/admin later accept or reject it. Reuses a left/rejected/kicked membership row.",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -3290,6 +3293,14 @@
                 ],
                 "summary": "Request to join a group",
                 "parameters": [
+                    {
+                        "description": "Optional introduction, at most 500 characters",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/share.JoinRequest"
+                        }
+                    },
                     {
                         "type": "string",
                         "format": "uuid",
@@ -6256,7 +6267,10 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Authenticated caller opens a pending join request for the invite token. A leader or admin approves it. Already-active members, existing invites, and a full trip return 409.",
+                "description": "Authenticated caller opens a pending request for a public or private planning trip using its invite token. A leader/admin approves it. Closed/full trips or existing active/invited/pending memberships return 409. The token is revalidated under the trip lock.",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -6265,6 +6279,14 @@
                 ],
                 "summary": "Request to join a trip via invite link",
                 "parameters": [
+                    {
+                        "description": "Optional introduction, at most 500 characters",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/share.JoinRequest"
+                        }
+                    },
                     {
                         "type": "string",
                         "description": "Invite token (UUID)",
@@ -6314,7 +6336,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Authenticated callers can browse trips marked public. Private trips are hidden. Invite tokens are never returned.",
+                "description": "Authenticated callers can browse public planning trips whose active roster is below memberLimit. Private, closed and full trips are omitted before the result limit. Invite tokens are never returned.",
                 "produces": [
                     "application/json"
                 ],
@@ -6345,7 +6367,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns trip info without the invite token. Active members get myRole. Private trips are 404 for non-members. Public trips are readable by any authenticated user.",
+                "description": "Returns trip info, origin/destination from the ordered main branch (null before routing), activeMemberCount, myMembershipStatus (null for a non-member) and canRequestJoin for the public join action. Active members get myRole. Private trips are 404 for non-members. Public trips remain readable after recruitment closes. Admission is rechecked when sending a join request. Invite tokens are never returned.",
                 "produces": [
                     "application/json"
                 ],
@@ -6367,7 +6389,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/Road-To-Destination-BE_module_trip_model_response.TripResponse"
+                            "$ref": "#/definitions/response.TripViewerResponse"
                         }
                     },
                     "400": {
@@ -7500,7 +7522,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The invited user responds with ?action=accept|reject. Accept seats them as a member when the trip is not full.",
+                "description": "Planning trips only. The invited user responds with ?action=accept|reject. Accept takes a seat after checking capacity in the same transaction. Invitations do not reserve seats. A repeated decision returns 409.",
                 "produces": [
                     "application/json"
                 ],
@@ -7635,7 +7657,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Any active member may invite by user id. Leader or admin invites are status invited (the invitee accepts). Member invites are status pending until a leader or admin approves. Accepted-friend checks apply on trip create only, not on this invite.",
+                "description": "Planning trips only. Any active member may invite by user id. Leader/admin invites are invited; member suggestions are pending. Staff approval changes a suggestion to invited, then the invitee must accept. Pending/invited rows do not reserve seats. Accepted-friend checks apply on trip create only.",
                 "produces": [
                     "application/json"
                 ],
@@ -7755,7 +7777,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Leader or admin. ?action=accept seats the user; reject sets status rejected. Accept fails with 409 when the member limit is already full.",
+                "description": "Planning trips only; current leader/admin role is rechecked in the transaction. action=accept activates a self-request, or changes a member suggestion to invited so the invitee can accept. reject sets rejected. Acceptance fails with 409 if full. Repeated decisions return 409.",
                 "produces": [
                     "application/json"
                 ],
@@ -8659,6 +8681,76 @@
                     },
                     "503": {
                         "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/{tripId}/join": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "No invite token is needed. The trip must be public, planning and have room. Creates a pending request for leader/admin approval. Private or missing trips return 404; closed/full trips or existing membership requests return 409.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "trips"
+                ],
+                "summary": "Request to join a public trip",
+                "parameters": [
+                    {
+                        "description": "Optional introduction, at most 500 characters",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/share.JoinRequest"
+                        }
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Trip UUID",
+                        "name": "tripId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.TripMemberResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -10984,6 +11076,9 @@
                 "invitorName": {
                     "type": "string"
                 },
+                "message": {
+                    "type": "string"
+                },
                 "status": {
                     "type": "string",
                     "example": "invited"
@@ -11870,7 +11965,7 @@
                 "joinRequests": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/response.TripMemberResponse"
+                        "$ref": "#/definitions/response.TripJoinRequestResponse"
                     }
                 }
             }
@@ -12026,6 +12121,161 @@
                 "status": {
                     "type": "integer",
                     "example": 400
+                }
+            }
+        },
+        "share.JoinRequest": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "maxLength": 500
+                }
+            }
+        },
+        "response.TripViewerResponse": {
+            "type": "object",
+            "properties": {
+                "activeMemberCount": {
+                    "type": "integer"
+                },
+                "canRequestJoin": {
+                    "type": "boolean"
+                },
+                "createdTime": {
+                    "type": "string"
+                },
+                "destination": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/route.Endpoint"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "endTime": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "imageUrl": {
+                    "type": "string"
+                },
+                "memberLimit": {
+                    "type": "integer",
+                    "example": 15
+                },
+                "myMembershipStatus": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "myRole": {
+                    "type": "string",
+                    "example": "leader"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "origin": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/route.Endpoint"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "ownerId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "startTime": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "planning"
+                },
+                "totalDistance": {
+                    "type": "number"
+                },
+                "tripType": {
+                    "type": "string",
+                    "example": "bronze"
+                },
+                "updatedTime": {
+                    "type": "string"
+                },
+                "visibility": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "route.Endpoint": {
+            "type": "object",
+            "properties": {
+                "destinationId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "locationId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.TripJoinRequestResponse": {
+            "type": "object",
+            "properties": {
+                "assignedBranchId": {
+                    "type": "string"
+                },
+                "invitorName": {
+                    "type": "string"
+                },
+                "joinedAt": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string",
+                    "example": "member"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "active"
+                },
+                "tripId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "tripName": {
+                    "type": "string"
+                },
+                "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         }

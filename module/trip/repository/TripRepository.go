@@ -192,6 +192,8 @@ func (r *TripRepository) ListPublicTrips(ctx context.Context, limit int) ([]mode
 	var trips []model.Trip
 	err := r.db.WithContext(ctx).
 		Where("visibility = ?", true).
+		Where("status = ?", enum.TripPlanning).
+		Where("(SELECT COUNT(*) FROM trip_members m WHERE m.trip_id = trips.id AND m.status = ?) < trips.member_limit", enum.MembershipActive).
 		Order("updated_at DESC").
 		Limit(limit).
 		Find(&trips).Error

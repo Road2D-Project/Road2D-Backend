@@ -12,33 +12,26 @@ import (
 	"github.com/google/uuid"
 )
 
-type TripInvitationFinder interface {
-	FindTripByID(ctx context.Context, id uuid.UUID) (*model.Trip, error)
-}
-
-type TripInvitationStore interface {
-	FindMemberById(ctx context.Context, userId uuid.UUID, tripId uuid.UUID) (*model.TripMember, error)
-	UpdateMember(ctx context.Context, member *model.TripMember) error
-	ListInvitedMembers(ctx context.Context, userId uuid.UUID) ([]model.TripMember, error)
-	CountActiveMembers(ctx context.Context, tripId uuid.UUID) (int, error)
+type TripInvitationReader interface {
+	ListInvitedMembers(context.Context, uuid.UUID) ([]model.TripMember, error)
 }
 
 type TripInvitationRoleCache interface {
-	SetCachedTripMemberRole(ctx context.Context, tripId uuid.UUID, userId uuid.UUID, role enum.TripRole) error
+	SetCachedTripMemberRole(context.Context, uuid.UUID, uuid.UUID, enum.TripRole) error
 }
 
 type TripInvitationService struct {
-	trips     TripInvitationFinder
-	members   TripInvitationStore
-	roleCache TripInvitationRoleCache
+	transaction TripMembershipTransaction
+	reads       TripInvitationReader
+	roleCache   TripInvitationRoleCache
 }
 
-func NewTripInvitationService(trips TripInvitationFinder, members TripInvitationStore, roleCache TripInvitationRoleCache) *TripInvitationService {
-	return &TripInvitationService{trips: trips, members: members, roleCache: roleCache}
+func NewTripInvitationService(transaction TripMembershipTransaction, reads TripInvitationReader, roleCache TripInvitationRoleCache) *TripInvitationService {
+	return &TripInvitationService{transaction: transaction, reads: reads, roleCache: roleCache}
 }
 
-func (s *TripInvitationService) List(ctx context.Context, userID uuid.UUID) (*response.TripInvitationListResponse, error) {
-	rows, err := s.members.ListInvitedMembers(ctx, userID)
+func (s *TripInvitationService) List(ctx context.Context, id uuid.UUID) (*response.TripInvitationListResponse, error) {
+	rows, err := s.reads.ListInvitedMembers(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -58,42 +51,48 @@ func (s *TripInvitationService) Reject(ctx context.Context, userID, tripID uuid.
 }
 
 func (s *TripInvitationService) respond(ctx context.Context, userID, tripID uuid.UUID, status enum.MembershipStatus) (*response.TripMemberResponse, error) {
-	trip, err := s.trips.FindTripByID(ctx, tripID)
-	if err != nil {
-		return nil, err
-	}
-	if err := requireMutableTripRoster(trip); err != nil {
-		return nil, err
-	}
-	member, err := s.members.FindMemberById(ctx, userID, tripID)
-	if err != nil {
-		if errors.Is(err, repository.ErrUserNotTripMember) {
-			return nil, repository.ErrInvitationNotFound
+	var result *model.TripMember
+	err := s.transaction(ctx, tripID, func(trip *model.Trip, members TripMembershipStore) error {
+		if err := requireMutableTripRoster(trip); err != nil {
+			return err
 		}
-		return nil, err
-	}
-	if !member.Status.IsInvited() {
-		return nil, repository.ErrInvitationNotPending
-	}
-	if status.IsActive() {
-		active, err := s.members.CountActiveMembers(ctx, tripID)
+		member, err := members.FindMemberById(ctx, userID, tripID)
 		if err != nil {
-			return nil, err
+			if errors.Is(err, repository.ErrUserNotTripMember) {
+				return repository.ErrInvitationNotFound
+			}
+			return err
 		}
-		if err := seatsFit(active+1, trip.MemberLimit); err != nil {
-			return nil, err
+		if !member.Status.IsInvited() {
+			return repository.ErrInvitationNotPending
 		}
-		now := time.Now().UTC()
-		member.JoinedAt = &now
-	} else {
+		if status != enum.MembershipRejected {
+			active, err := members.CountActiveMembers(ctx, tripID)
+			if err != nil {
+				return err
+			}
+			if err := seatsFit(active+1, trip.MemberLimit); err != nil {
+				return err
+			}
+		}
 		member.JoinedAt = nil
-	}
-	member.Status = status
-	if err := s.members.UpdateMember(ctx, member); err != nil {
+		if status.IsActive() {
+			now := time.Now().UTC()
+			member.JoinedAt = &now
+		}
+		member.Role = enum.TripRoleMember
+		member.Status = status
+		if err := members.UpdateMember(ctx, member); err != nil {
+			return err
+		}
+		result = member
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
-	if status.IsActive() && s.roleCache != nil {
-		_ = s.roleCache.SetCachedTripMemberRole(ctx, tripID, userID, member.Role)
+	if result.Status.IsActive() && s.roleCache != nil {
+		_ = s.roleCache.SetCachedTripMemberRole(ctx, tripID, userID, result.Role)
 	}
-	return response.FromTripMemberPtr(member), nil
+	return response.FromTripMemberPtr(result), nil
 }
