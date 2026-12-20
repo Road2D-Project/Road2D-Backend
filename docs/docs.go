@@ -593,7 +593,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Return the authenticated user. Password hash is never included.",
+                "description": "Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.",
                 "produces": [
                     "application/json"
                 ],
@@ -605,11 +605,90 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/model.User"
+                            "$ref": "#/definitions/response.UserProfileResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Supply at least one of displayName (max 100 characters), bio (max 500), vehicleName (max 100), vehicleNote (max 200). Values are trimmed. Omitted fields are preserved; null or empty clears a field. A cleared displayName falls back to username when read. Vehicle notes are owner-only. Username, email, phone, avatar and credentials cannot be changed here. Refetch GET /auth/user/me after success.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Update my profile",
+                "parameters": [
+                    {
+                        "description": "Changed profile fields",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.UpdateUserProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Profile saved"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -764,7 +843,12 @@ const docTemplate = `{
         },
         "/auth/user/{id}": {
             "get": {
-                "description": "Return a user by UUID. Password hash is never included.",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return a user profile by UUID, including display name, bio and vehicle name. Email, phone and vehicle notes are owner-only. An unset display name falls back to username. Includes followerCount, followingCount and viewerIsFollowing.",
                 "produces": [
                     "application/json"
                 ],
@@ -786,7 +870,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/model.User"
+                            "$ref": "#/definitions/response.UserProfileResponse"
                         }
                     },
                     "400": {
@@ -795,8 +879,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -9123,34 +9219,6 @@ const docTemplate = `{
                 }
             }
         },
-        "model.User": {
-            "type": "object",
-            "properties": {
-                "avatarUrl": {
-                    "type": "string"
-                },
-                "createdTime": {
-                    "type": "string"
-                },
-                "email": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string",
-                    "format": "uuid"
-                },
-                "numberPhone": {
-                    "description": "TODO: custom validator",
-                    "type": "string"
-                },
-                "updatedTime": {
-                    "type": "string"
-                },
-                "username": {
-                    "type": "string"
-                }
-            }
-        },
         "request.AddDraftDestinationRequest": {
             "type": "object",
             "required": [
@@ -9895,6 +9963,23 @@ const docTemplate = `{
                 },
                 "visibility": {
                     "type": "boolean"
+                }
+            }
+        },
+        "request.UpdateUserProfileRequest": {
+            "type": "object",
+            "properties": {
+                "bio": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "vehicleName": {
+                    "type": "string"
+                },
+                "vehicleNote": {
+                    "type": "string"
                 }
             }
         },
@@ -11853,6 +11938,54 @@ const docTemplate = `{
                 },
                 "url": {
                     "type": "string"
+                }
+            }
+        },
+        "response.UserProfileResponse": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "bio": {
+                    "type": "string"
+                },
+                "createdTime": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "followerCount": {
+                    "type": "integer"
+                },
+                "followingCount": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "numberPhone": {
+                    "type": "string"
+                },
+                "updatedTime": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                },
+                "vehicleName": {
+                    "type": "string"
+                },
+                "vehicleNote": {
+                    "type": "string"
+                },
+                "viewerIsFollowing": {
+                    "type": "boolean"
                 }
             }
         },

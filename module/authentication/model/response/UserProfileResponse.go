@@ -1,21 +1,36 @@
 package response
 
-import "Road-To-Destination-BE/module/authentication/model"
+import (
+	"Road-To-Destination-BE/module/authentication/model"
+	"Road-To-Destination-BE/utils"
+)
 
-// TODO: user must set contract on their profile
 type UserProfileResponse struct {
-	Username    string  `json:"username" gorm:"column:username;type:varchar(255);unique;not null"`
-	Email       string  `json:"email" gorm:"column:email;type:varchar(255);unique;not null" validate:"email"`
-	NumberPhone string  `json:"numberPhone" gorm:"column:number_phone;type:varchar(255);not null" validate:"numeric"`
-	AvatarURL   *string `json:"avatarUrl,omitempty" gorm:"column:avatar_url;type:text"`
+	utils.Base
+	Username          string  `json:"username"`
+	DisplayName       string  `json:"displayName"`
+	Bio               string  `json:"bio"`
+	VehicleName       string  `json:"vehicleName"`
+	VehicleNote       *string `json:"vehicleNote,omitempty"`
+	Email             string  `json:"email,omitempty"`
+	NumberPhone       string  `json:"numberPhone,omitempty"`
+	AvatarURL         *string `json:"avatarUrl,omitempty"`
+	FollowerCount     int64   `json:"followerCount"`
+	FollowingCount    int64   `json:"followingCount"`
+	ViewerIsFollowing bool    `json:"viewerIsFollowing"`
 }
 
 func UserToUserProfileResponse(user *model.User, isOwner bool) UserProfileResponse {
 	response := UserProfileResponse{
-		Username:  user.Username,
-		AvatarURL: user.AvatarURL,
+		Base:        user.Base,
+		Username:    user.Username,
+		DisplayName: user.ProfileDisplayName(),
+		Bio:         user.Bio,
+		VehicleName: user.VehicleName,
+		AvatarURL:   user.AvatarURL,
 	}
 	if isOwner {
+		response.VehicleNote = &user.VehicleNote
 		response.NumberPhone = user.NumberPhone
 		response.Email = user.Email
 	}

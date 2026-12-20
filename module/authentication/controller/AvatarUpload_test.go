@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"Road-To-Destination-BE/internal/testutil"
 	"Road-To-Destination-BE/module/authentication/model"
 	"Road-To-Destination-BE/module/objectStorage"
+	"Road-To-Destination-BE/module/share/configuration"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -74,6 +76,15 @@ func TestMyProfileSignsAvatarWithoutMutatingAuthenticatedRecord(t *testing.T) {
 	user.ID = uuid.New()
 	key := user.ID.String() + "/" + uuid.NewString() + ".png"
 	user.AvatarPath = &key
+	ctrl.db = testutil.Postgres(t)
+	if err := configuration.AutoMigrate(ctrl.db); err != nil {
+		t.Fatal(err)
+	}
+	user.Email = "avatar@example.test"
+	user.Password = "test"
+	if err := ctrl.db.Create(user).Error; err != nil {
+		t.Fatal(err)
+	}
 	router := gin.New()
 	router.GET("/me", func(c *gin.Context) { c.Set("currentUser", user) }, ctrl.HandleMyProfile())
 	recorder := httptest.NewRecorder()
