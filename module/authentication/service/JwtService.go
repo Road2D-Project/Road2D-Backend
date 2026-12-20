@@ -206,6 +206,10 @@ func ClaimsSessionVersion(claims jwt.MapClaims) (int64, bool) {
 }
 
 func ValidateUserSession(claims jwt.MapClaims, user *model.User) error {
+	return ValidateAuthUserSession(claims, user.AuthIdentity())
+}
+
+func ValidateAuthUserSession(claims jwt.MapClaims, user *model.AuthUser) error {
 	version, ok := ClaimsSessionVersion(claims)
 	if user == nil || !ok || claims["sub"] != user.ID.String() ||
 		claims["username"] != user.Username || version != user.SessionVersion {

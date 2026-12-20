@@ -33,7 +33,7 @@ func TestAvatarUploadRequiresSizeAndReturnsSignedHeaders(t *testing.T) {
 	user := &model.User{}
 	user.ID = uuid.New()
 	router := gin.New()
-	router.POST("/avatar", func(c *gin.Context) { c.Set("currentUser", user) }, ctrl.HandleRequestAvatar())
+	router.POST("/avatar", func(c *gin.Context) { c.Set("currentUser", user.AuthIdentity()) }, ctrl.HandleRequestAvatar())
 	for _, tc := range []struct {
 		query  string
 		status int
@@ -86,7 +86,7 @@ func TestMyProfileSignsAvatarWithoutMutatingAuthenticatedRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	router := gin.New()
-	router.GET("/me", func(c *gin.Context) { c.Set("currentUser", user) }, ctrl.HandleMyProfile())
+	router.GET("/me", func(c *gin.Context) { c.Set("currentUser", user.AuthIdentity()) }, ctrl.HandleMyProfile())
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequest("GET", "/me", nil))
 	if recorder.Code != 200 {

@@ -14,7 +14,7 @@ import (
 )
 
 type AuthUserRepository interface {
-	FindUserByUsername(ctx context.Context, username string) (*model.User, error)
+	FindAuthUserByUsername(ctx context.Context, username string) (*model.AuthUser, error)
 }
 
 type AuthenticationMiddleware struct {
@@ -51,13 +51,13 @@ func (auth *AuthenticationMiddleware) RequireAuth() gin.HandlerFunc {
 			return
 		}
 
-		authorizedUser, err := auth.userRepo.FindUserByUsername(c.Request.Context(), username)
+		authorizedUser, err := auth.userRepo.FindAuthUserByUsername(c.Request.Context(), username)
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			c.AbortWithStatusJSON(http.StatusServiceUnavailable, share.NewError(http.StatusServiceUnavailable, "Authentication temporarily unavailable"))
 			return
 		}
 		if err == nil && authorizedUser != nil {
-			if err := service.ValidateUserSession(claims, authorizedUser); err != nil {
+			if err := service.ValidateAuthUserSession(claims, authorizedUser); err != nil {
 				c.AbortWithStatusJSON(http.StatusUnauthorized, share.NewError(http.StatusUnauthorized, "Session has expired"))
 				return
 			}
@@ -81,7 +81,6 @@ func (auth *AuthenticationMiddleware) RequireAuth() gin.HandlerFunc {
 				}
 			}
 			c.Set("currentUser", authorizedUser)
-			c.Set("username", username)
 			expiresAt, _ := service.ClaimsExpiry(claims)
 			version, _ := service.ClaimsSessionVersion(claims)
 			tokenID, _ := claims["jti"].(string)
@@ -92,12 +91,13 @@ func (auth *AuthenticationMiddleware) RequireAuth() gin.HandlerFunc {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, share.NewError(http.StatusUnauthorized, "Unauthorized"))
 	}
 }
-func GetCurrentUser(c *gin.Context) *model.User {
+func GetCurrentUser(c *gin.Context) *model.AuthUser {
 	user, exists := c.Get("currentUser")
 	if !exists {
 		return nil
 	}
-	return user.(*model.User)
+	identity, _ := user.(*model.AuthUser)
+	return identity
 }
 func GetCurrentUsername(c *gin.Context) string {
 	user := GetCurrentUser(c)

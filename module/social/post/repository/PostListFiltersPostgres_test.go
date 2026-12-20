@@ -82,7 +82,9 @@ func TestPostListFiltersAcrossHTTPPostsFeedsAndBookmarks(t *testing.T) {
 	feedCtrl := feedController.NewFeedController(feedService.NewFeedService(feeds, codec), nil)
 	savedCtrl := bookmarkController.NewBookmarkController(bookmarkService.NewBookmarkService(saved, saved, codec), nil, nil)
 	router := gin.New()
-	router.Use(func(c *gin.Context) { c.Set("currentUser", &authModel.User{Base: utils.Base{ID: viewer}}) })
+	router.Use(func(c *gin.Context) {
+		c.Set("currentUser", (&authModel.User{Base: utils.Base{ID: viewer}}).AuthIdentity())
+	})
 	router.GET("/posts", postCtrl.HandleListPosts())
 	router.GET("/feed", feedCtrl.HandleListFeed())
 	router.GET("/me/bookmarks", savedCtrl.HandleListBookmarks())

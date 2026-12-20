@@ -100,7 +100,7 @@ func NewTripService(
 // membership from this trip's roster.
 // The bool is true only when this call inserted the row. The same owner and
 // idempotency key returns the stored trip when the normalized body still matches.
-func (s *TripService) CreateTrip(ctx context.Context, owner *authModel.User, req request.CreateTripRequest) (*response.TripResponse, bool, error) {
+func (s *TripService) CreateTrip(ctx context.Context, owner *authModel.AuthUser, req request.CreateTripRequest) (*response.TripResponse, bool, error) {
 	if owner == nil {
 		return nil, false, errors.New("missing current user")
 	}
@@ -218,7 +218,7 @@ func (s *TripService) replayCreate(ctx context.Context, ownerID uuid.UUID, key, 
 // ForkTrip opens a new trip owned by the caller. Active members of the source
 // are copied as members, minus excludeUserIds. The route graph is not copied.
 // The new row gets its own idempotency key, so a fork is never a replay of create.
-func (s *TripService) ForkTrip(ctx context.Context, caller *authModel.User, sourceID uuid.UUID, req request.ForkTripRequest) (*response.TripResponse, error) {
+func (s *TripService) ForkTrip(ctx context.Context, caller *authModel.AuthUser, sourceID uuid.UUID, req request.ForkTripRequest) (*response.TripResponse, error) {
 	if caller == nil {
 		return nil, errors.New("missing current user")
 	}

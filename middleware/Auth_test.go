@@ -19,8 +19,8 @@ type authSessionRepository struct {
 	err  error
 }
 
-func (r *authSessionRepository) FindUserByUsername(context.Context, string) (*model.User, error) {
-	return r.user, r.err
+func (r *authSessionRepository) FindAuthUserByUsername(context.Context, string) (*model.AuthUser, error) {
+	return r.user.AuthIdentity(), r.err
 }
 
 func (*authSessionRepository) IsLoginSessionRevoked(context.Context, string) (bool, error) {

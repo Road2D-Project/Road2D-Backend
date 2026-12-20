@@ -69,7 +69,7 @@ func parseUserID(c *gin.Context) (uuid.UUID, bool) {
 	return id, true
 }
 
-func currentUserOrAbort(c *gin.Context) *authModel.User {
+func currentUserOrAbort(c *gin.Context) *authModel.AuthUser {
 	user := middleware.GetCurrentUser(c)
 	if user == nil {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, share.NewError(http.StatusUnauthorized, "Unauthorized"))

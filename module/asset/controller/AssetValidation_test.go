@@ -16,7 +16,7 @@ func TestAssetInvalidRequestStopsBeforeUsingDatabaseOrStorage(t *testing.T) {
 	for _, body := range []string{`{`, `{"contentType":"image/png","assetName":"a.png","sizeBytes":331}`} {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
-		c.Set("currentUser", &authModel.User{Base: utils.Base{ID: uuid.New()}})
+		c.Set("currentUser", (&authModel.User{Base: utils.Base{ID: uuid.New()}}).AuthIdentity())
 		c.Request = httptest.NewRequest("POST", "/assets/upload", strings.NewReader(body))
 		ctrl.HandleUploadAsset()(c)
 		if w.Code != 400 || !strings.Contains(w.Body.String(), "invalid upload request") {
@@ -25,7 +25,7 @@ func TestAssetInvalidRequestStopsBeforeUsingDatabaseOrStorage(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	c.Set("currentUser", &authModel.User{Base: utils.Base{ID: uuid.New()}})
+	c.Set("currentUser", (&authModel.User{Base: utils.Base{ID: uuid.New()}}).AuthIdentity())
 	c.Params = gin.Params{{Key: "assetsId", Value: "not-a-uuid"}}
 	c.Request = httptest.NewRequest("POST", "/assets/not-a-uuid/confirm", nil)
 	ctrl.HandleConfirm()(c)

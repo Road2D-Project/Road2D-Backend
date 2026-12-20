@@ -153,7 +153,7 @@ func TestPlanningPostgres(t *testing.T) {
 		ctrl := controller.NewTripController(db, client, validation, nil, cache, nil, nil, nil)
 		router := gin.New()
 		router.Use(func(c *gin.Context) {
-			c.Set("currentUser", &authModel.User{Base: utils.Base{ID: actorID}})
+			c.Set("currentUser", (&authModel.User{Base: utils.Base{ID: actorID}}).AuthIdentity())
 			c.Next()
 		})
 		router.PATCH("/planning/destination/:destinationId", cache.MarkChanged(), ctrl.HandlePatchDestination())

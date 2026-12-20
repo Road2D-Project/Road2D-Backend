@@ -25,7 +25,7 @@ func TestJoinRoomRejectsNonMemberBeforeUpgrade(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest(http.MethodGet, "/v1/realtime/rooms/trip", nil)
 	c.Params = gin.Params{{Key: "roomId", Value: "not-a-member"}}
-	c.Set("currentUser", user)
+	c.Set("currentUser", user.AuthIdentity())
 
 	ctrl.HandleJoinRoom()(c)
 

@@ -5,6 +5,13 @@ changes display information without renaming the account or invalidating its
 sessions. Avatar upload/confirmation/deletion continues through the existing
 `/v1/auth/user/avatar` endpoints.
 
+Authentication reads only `id`, `username`, and `session_version` into an
+`AuthUser` identity. The request context contains no password hash, contact
+details, or profile fields. Session-version and per-login revocation checks
+still run. Profile endpoints load their own current read projection separately;
+that query also excludes credentials and suppresses owner-only values for other
+viewers before constructing the response.
+
 ## Profile API
 
 All profile routes require Bearer authentication:

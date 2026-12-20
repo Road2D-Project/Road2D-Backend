@@ -63,7 +63,7 @@ func TestJoinTripInsertsNewMember(t *testing.T) {
 	members := &stubJoinMembers{}
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
-	got, err := NewJoinTripService(trips, members).Join(context.Background(), user, token)
+	got, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestJoinTripReactivatesLeftMember(t *testing.T) {
 	user := &authModel.User{Username: "scout"}
 	user.ID = userID
 
-	if _, err := NewJoinTripService(trips, members).Join(context.Background(), user, token); err != nil {
+	if _, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token); err != nil {
 		t.Fatal(err)
 	}
 	if members.updated == nil || members.updated.Status != enum.MembershipPending {
@@ -103,7 +103,7 @@ func TestJoinTripRejectsActiveMember(t *testing.T) {
 	members := &stubJoinMembers{member: &model.TripMember{Status: enum.MembershipActive}}
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
-	_, err := NewJoinTripService(trips, members).Join(context.Background(), user, token)
+	_, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token)
 	if !errors.Is(err, repository.ErrAlreadyTripMember) {
 		t.Fatalf("got %v", err)
 	}
@@ -113,7 +113,7 @@ func TestJoinTripUnknownToken(t *testing.T) {
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
 	_, err := NewJoinTripService(&stubTripRecords{byToken: map[string]*model.Trip{}}, &stubJoinMembers{}).
-		Join(context.Background(), user, uuid.New().String())
+		Join(context.Background(), user.AuthIdentity(), uuid.New().String())
 	if !errors.Is(err, repository.ErrInviteNotFound) {
 		t.Fatalf("got %v", err)
 	}
@@ -124,7 +124,7 @@ func TestJoinTripRefusesWhenFull(t *testing.T) {
 	trips := &stubTripRecords{byToken: map[string]*model.Trip{token: {InviteToken: token, MemberLimit: 15}}}
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
-	_, err := NewJoinTripService(trips, &stubJoinMembers{active: 15}).Join(context.Background(), user, token)
+	_, err := NewJoinTripService(trips, &stubJoinMembers{active: 15}).Join(context.Background(), user.AuthIdentity(), token)
 	if !errors.Is(err, repository.ErrTripMemberLimit) {
 		t.Fatalf("got %v", err)
 	}
@@ -140,7 +140,7 @@ func TestJoinTripRefusesWhileTripIsActive(t *testing.T) {
 	user := &authModel.User{Username: "scout"}
 	user.ID = uuid.New()
 
-	_, err := NewJoinTripService(trips, members).Join(context.Background(), user, token)
+	_, err := NewJoinTripService(trips, members).Join(context.Background(), user.AuthIdentity(), token)
 	if !errors.Is(err, repository.ErrTripRosterLocked) {
 		t.Fatalf("got %v, want %v", err, repository.ErrTripRosterLocked)
 	}

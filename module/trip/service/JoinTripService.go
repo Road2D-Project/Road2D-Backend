@@ -34,7 +34,7 @@ func NewJoinTripService(trips JoinTripFinder, members JoinTripMemberRepository) 
 
 // Join records a pending request for the trip behind the invite token.
 // A leader or admin still has to approve it before the caller has a seat.
-func (s *JoinTripService) Join(ctx context.Context, user *authModel.User, token string) (*response.TripMemberResponse, error) {
+func (s *JoinTripService) Join(ctx context.Context, user *authModel.AuthUser, token string) (*response.TripMemberResponse, error) {
 	if user == nil {
 		return nil, errors.New("missing current user")
 	}

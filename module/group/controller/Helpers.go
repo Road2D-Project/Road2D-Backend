@@ -125,7 +125,7 @@ func parsePathUUID(c *gin.Context, param, invalidMessage string) (uuid.UUID, err
 	return id, nil
 }
 
-func currentUserOrAbort(c *gin.Context) *authModel.User {
+func currentUserOrAbort(c *gin.Context) *authModel.AuthUser {
 	user := middleware.GetCurrentUser(c)
 	if user == nil {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, share.NewError(http.StatusUnauthorized, "Unauthorized"))
