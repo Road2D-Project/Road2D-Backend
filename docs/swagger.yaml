@@ -97,12 +97,24 @@ definitions:
     properties:
       available:
         type: boolean
+      destination:
+        $ref: '#/definitions/route.Endpoint'
+      endTime:
+        type: string
       id:
         type: string
       name:
         type: string
+      note:
+        type: string
+      origin:
+        $ref: '#/definitions/route.Endpoint'
+      startTime:
+        type: string
       status:
         type: string
+      totalDistance:
+        type: number
       type:
         type: string
     type: object
@@ -518,8 +530,31 @@ definitions:
       locationId:
         format: uuid
         type: string
+      recruitmentType:
+        enum:
+        - driver
+        - passenger
+        - group
+        type: string
+      tripDisplayFields:
+        items:
+          enum:
+          - status
+          - totalDistance
+          - startTime
+          - endTime
+          - routeEndpoints
+          - note
+          type: string
+        type: array
       tripId:
         format: uuid
+        type: string
+      type:
+        enum:
+        - normal
+        - recruitment
+        - trip
         type: string
     required:
     - audience
@@ -698,6 +733,15 @@ definitions:
       password:
         type: string
     type: object
+  request.SetRatingRequest:
+    properties:
+      score:
+        maximum: 5
+        minimum: 1
+        type: integer
+    required:
+    - score
+    type: object
   request.SetReactionRequest:
     properties:
       kind:
@@ -822,6 +866,8 @@ definitions:
     type: object
   request.UpdatePostRequest:
     properties:
+      archived:
+        type: boolean
       assetIds:
         items:
           type: string
@@ -841,6 +887,23 @@ definitions:
         format: uuid
         type: string
         x-nullable: true
+      recruitmentType:
+        enum:
+        - driver
+        - passenger
+        - group
+        type: string
+      tripDisplayFields:
+        items:
+          enum:
+          - status
+          - totalDistance
+          - startTime
+          - endTime
+          - routeEndpoints
+          - note
+          type: string
+        type: array
       tripId:
         format: uuid
         type: string
@@ -1890,6 +1953,12 @@ definitions:
     type: object
   response.PostResponse:
     properties:
+      archiveReason:
+        type: string
+      archived:
+        type: boolean
+      archivedAt:
+        type: string
       assets:
         items:
           $ref: '#/definitions/response.PostAssetResponse'
@@ -1904,6 +1973,8 @@ definitions:
         type: boolean
       canEdit:
         type: boolean
+      canRate:
+        type: boolean
       commentCount:
         type: integer
       createdTime:
@@ -1916,16 +1987,39 @@ definitions:
         type: integer
       location:
         $ref: '#/definitions/common.CatalogLocation'
+      ratingAverage:
+        type: number
+        x-nullable: true
+      ratingCount:
+        type: integer
+      recruitmentType:
+        type: string
       replayed:
         type: boolean
       revision:
         type: integer
       tripAttachment:
         $ref: '#/definitions/common.TripAttachment'
+      tripDisplayFields:
+        items:
+          enum:
+          - status
+          - totalDistance
+          - startTime
+          - endTime
+          - routeEndpoints
+          - note
+          type: string
+        type: array
+      type:
+        type: string
       viewerHasBookmarked:
         type: boolean
       viewerHasLiked:
         type: boolean
+      viewerRating:
+        type: integer
+        x-nullable: true
     type: object
   response.PreviewLocation:
     properties:
@@ -2357,62 +2451,6 @@ info:
   title: Road2D
   version: "1.0"
 paths:
-  /assets/upload:
-    post:
-      description: access_support=message requires conversationId and current active
-        Trip membership. The resulting asset is reserved for that conversation; Post/Comment
-        uploads carry no conversationId.
-      parameters:
-      - description: upload request
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/request.UploadRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.UploadResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "413":
-          description: Request Entity Too Large
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "429":
-          description: Too Many Requests
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Handle upload asset request
-      tags:
-      - asset
   /assets/{assetsId}:
     delete:
       parameters:
@@ -2541,6 +2579,102 @@ paths:
       summary: Confirm an owned asset upload
       tags:
       - asset
+  /assets/upload:
+    post:
+      description: access_support=message requires conversationId and current active
+        Trip membership. The resulting asset is reserved for that conversation; Post/Comment
+        uploads carry no conversationId.
+      parameters:
+      - description: upload request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UploadRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.UploadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Handle upload asset request
+      tags:
+      - asset
+  /auth/user/{id}:
+    get:
+      description: Return a user profile by UUID, including display name, bio and
+        vehicle name. Email, phone and vehicle notes are owner-only. An unset display
+        name falls back to username. Includes followerCount, followingCount and viewerIsFollowing.
+      parameters:
+      - description: User UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.UserProfileResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get user profile
+      tags:
+      - auth
   /auth/user/avatar:
     delete:
       description: Removes the stored avatar from Storage, then clears avatarUrl.
@@ -2910,46 +3044,6 @@ paths:
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       summary: Reset password
-      tags:
-      - auth
-  /auth/user/{id}:
-    get:
-      description: Return a user profile by UUID, including display name, bio and
-        vehicle name. Email, phone and vehicle notes are owner-only. An unset display
-        name falls back to username. Includes followerCount, followingCount and viewerIsFollowing.
-      parameters:
-      - description: User UUID
-        format: uuid
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.UserProfileResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Get user profile
       tags:
       - auth
   /conversations:
@@ -3671,11 +3765,11 @@ paths:
         in: query
         name: mode
         type: string
-      - description: 'common: no location/trip; experiment: location or trip attachment;
-          omitted: all'
+      - description: 'Stored post type; omitted: all published types'
         enum:
-        - common
-        - experiment
+        - normal
+        - recruitment
+        - trip
         in: query
         name: type
         type: string
@@ -3746,6 +3840,39 @@ paths:
       security:
       - BearerAuth: []
       summary: List friends
+      tags:
+      - friends
+  /friends/{userId}:
+    delete:
+      description: Deletes an accepted friendship. The friend count is the number
+        of remaining accepted rows.
+      parameters:
+      - description: Friend UUID
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Unfriend
       tags:
       - friends
   /friends/requests:
@@ -3929,39 +4056,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Search users
-      tags:
-      - friends
-  /friends/{userId}:
-    delete:
-      description: Deletes an accepted friendship. The friend count is the number
-        of remaining accepted rows.
-      parameters:
-      - description: Friend UUID
-        format: uuid
-        in: path
-        name: userId
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "204":
-          description: No Content
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Unfriend
       tags:
       - friends
   /goong/directions:
@@ -4272,46 +4366,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Create group
-      tags:
-      - groups
-  /groups/invitations:
-    get:
-      description: Returns invitations waiting for the caller to accept or reject.
-        Other users' invitations are never included.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.InvitationListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List my group invitations
-      tags:
-      - groups
-  /groups/mine:
-    get:
-      description: Returns groups where the caller is an active member (owner, admin,
-        or member). Each item includes myRole.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.GroupListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List groups I have joined
       tags:
       - groups
   /groups/{groupId}:
@@ -4826,6 +4880,46 @@ paths:
       summary: Update my nickname
       tags:
       - groups
+  /groups/invitations:
+    get:
+      description: Returns invitations waiting for the caller to accept or reject.
+        Other users' invitations are never included.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.InvitationListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List my group invitations
+      tags:
+      - groups
+  /groups/mine:
+    get:
+      description: Returns groups where the caller is an active member (owner, admin,
+        or member). Each item includes myRole.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.GroupListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List groups I have joined
+      tags:
+      - groups
   /me/bookmarks:
     get:
       parameters:
@@ -4838,11 +4932,11 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: 'common: no location/trip; experiment: location or trip attachment;
-          omitted: all'
+      - description: 'Stored post type; omitted: all published types'
         enum:
-        - common
-        - experiment
+        - normal
+        - recruitment
+        - trip
         in: query
         name: type
         type: string
@@ -5539,11 +5633,24 @@ paths:
         in: query
         name: locationId
         type: string
-      - description: 'common: no location/trip; experiment: location or trip attachment;
-          omitted: all'
+      - description: Author-only archive management; includes manual and automatically
+          unavailable recruitment posts
+        in: query
+        name: archived
+        type: boolean
+      - description: Recruitment category
         enum:
-        - common
-        - experiment
+        - driver
+        - passenger
+        - group
+        in: query
+        name: recruitmentType
+        type: string
+      - description: 'Stored post type; omitted: all published types'
+        enum:
+        - normal
+        - recruitment
+        - trip
         in: query
         name: type
         type: string
@@ -5594,9 +5701,12 @@ paths:
     post:
       consumes:
       - application/json
-      description: Up to six owned confirmed image/video assetIds, in display order.
-        Assets are claimed atomically and cannot be reused. Identical clientOperationId
-        retries return 200 with replayed=true; changed payload returns 409.
+      description: Stored type is normal (default), recruitment or trip. Recruitment
+        requires tripId and recruitmentType=driver|passenger|group on a public planning
+        trip with room. Trip posts require tripId and optionally select tripDisplayFields.
+        The author must be an active trip member for either attached type. Up to six
+        owned READY image/video assetIds. Identical clientOperationId retries return
+        200; changed payload returns 409.
       parameters:
       - description: Post and client operation UUID
         in: body
@@ -5649,7 +5759,7 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Publish a text, media or trip post
+      summary: Publish an ordinary, recruitment or trip post
       tags:
       - social-post
   /posts/{postId}:
@@ -5758,10 +5868,13 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Omitted fields are preserved. Null clears tripId/locationId only.
-        Text, audience and assetIds cannot be null. assetIds replaces the ordered
-        attachment list; removed assets are queued for deletion. Keep text, a trip
-        attachment or at least one media asset.
+      description: Omitted fields are preserved. Post type and attached trip identity
+        are immutable. Null clears locationId only. archived=true archives without
+        deleting content/ratings; false removes the manual archive flag (Trip eligibility
+        still applies). tripDisplayFields replaces the Trip card whitelist, including
+        [] to hide all optional fields. recruitmentType can be edited on recruitment
+        posts. Null is rejected for body/audience/assets/archive/display fields. assetIds
+        replaces the ordered attachments; removed assets are retired.
       parameters:
       - description: Post UUID
         format: uuid
@@ -6245,6 +6358,100 @@ paths:
       summary: List live replies to a root
       tags:
       - social-comment
+  /posts/{postId}/rating:
+    delete:
+      description: Idempotently removes only the caller's rating, including when the
+        post is no longer visible.
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove your own rating
+      tags:
+      - social-rating
+    put:
+      consumes:
+      - application/json
+      description: A visible, unarchived trip post can be rated by active trip participants
+        after the trip is completed. One rating per user/post; PUT replaces the score.
+        Read aggregates and viewerRating on the post response.
+      parameters:
+      - description: Post UUID
+        format: uuid
+        in: path
+        name: postId
+        required: true
+        type: string
+      - description: Integer score from 1 to 5
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.SetRatingRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Set your rating on a trip post
+      tags:
+      - social-rating
   /posts/{postId}/reaction:
     delete:
       parameters:
@@ -6490,94 +6697,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Create trip
-      tags:
-      - trips
-  /trips/invitations:
-    get:
-      description: Invitations a leader or admin sent to the caller. Pending join
-        requests are not included.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.TripInvitationListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List my trip invitations
-      tags:
-      - trips
-  /trips/join/{token}:
-    post:
-      consumes:
-      - application/json
-      description: Authenticated caller opens a pending request for a public or private
-        planning trip using its invite token. A leader/admin approves it. Closed/full
-        trips or existing active/invited/pending memberships return 409. The token
-        is revalidated under the trip lock.
-      parameters:
-      - description: Optional introduction, at most 500 characters
-        in: body
-        name: body
-        schema:
-          $ref: '#/definitions/share.JoinRequest'
-      - description: Invite token (UUID)
-        in: path
-        name: token
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.TripMemberResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "404":
-          description: Not Found
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: Request to join a trip via invite link
-      tags:
-      - trips
-  /trips/public:
-    get:
-      description: Authenticated callers can browse public planning trips whose active
-        roster is below memberLimit. Private, closed and full trips are omitted before
-        the result limit. Invite tokens are never returned.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.TripListResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/share.ErrorResponse'
-      security:
-      - BearerAuth: []
-      summary: List public trips
       tags:
       - trips
   /trips/{tripId}:
@@ -7975,6 +8094,94 @@ paths:
       security:
       - BearerAuth: []
       summary: Compute travels from destination ids
+      tags:
+      - trips
+  /trips/invitations:
+    get:
+      description: Invitations a leader or admin sent to the caller. Pending join
+        requests are not included.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.TripInvitationListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List my trip invitations
+      tags:
+      - trips
+  /trips/join/{token}:
+    post:
+      consumes:
+      - application/json
+      description: Authenticated caller opens a pending request for a public or private
+        planning trip using its invite token. A leader/admin approves it. Closed/full
+        trips or existing active/invited/pending memberships return 409. The token
+        is revalidated under the trip lock.
+      parameters:
+      - description: Optional introduction, at most 500 characters
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/share.JoinRequest'
+      - description: Invite token (UUID)
+        in: path
+        name: token
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.TripMemberResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Request to join a trip via invite link
+      tags:
+      - trips
+  /trips/public:
+    get:
+      description: Authenticated callers can browse public planning trips whose active
+        roster is below memberLimit. Private, closed and full trips are omitted before
+        the result limit. Invite tokens are never returned.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.TripListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List public trips
       tags:
       - trips
   /users/{userId}/follow:

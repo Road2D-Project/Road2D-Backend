@@ -6,6 +6,9 @@ import (
 )
 
 type ListFilter struct {
+	Archived        bool
+	RecruitmentType *enum.PostRecruitmentType
+
 	AuthorID   *uuid.UUID
 	TripID     *uuid.UUID
 	LocationID *uuid.UUID

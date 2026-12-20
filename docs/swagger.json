@@ -2006,11 +2006,12 @@
                     },
                     {
                         "enum": [
-                            "common",
-                            "experiment"
+                            "normal",
+                            "recruitment",
+                            "trip"
                         ],
                         "type": "string",
-                        "description": "common: no location/trip; experiment: location or trip attachment; omitted: all",
+                        "description": "Stored post type; omitted: all published types",
                         "name": "type",
                         "in": "query"
                     }
@@ -3749,11 +3750,12 @@
                     },
                     {
                         "enum": [
-                            "common",
-                            "experiment"
+                            "normal",
+                            "recruitment",
+                            "trip"
                         ],
                         "type": "string",
-                        "description": "common: no location/trip; experiment: location or trip attachment; omitted: all",
+                        "description": "Stored post type; omitted: all published types",
                         "name": "type",
                         "in": "query"
                     }
@@ -4804,12 +4806,30 @@
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "Author-only archive management; includes manual and automatically unavailable recruitment posts",
+                        "name": "archived",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
-                            "common",
-                            "experiment"
+                            "driver",
+                            "passenger",
+                            "group"
                         ],
                         "type": "string",
-                        "description": "common: no location/trip; experiment: location or trip attachment; omitted: all",
+                        "description": "Recruitment category",
+                        "name": "recruitmentType",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "normal",
+                            "recruitment",
+                            "trip"
+                        ],
+                        "type": "string",
+                        "description": "Stored post type; omitted: all published types",
                         "name": "type",
                         "in": "query"
                     }
@@ -4877,7 +4897,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Up to six owned confirmed image/video assetIds, in display order. Assets are claimed atomically and cannot be reused. Identical clientOperationId retries return 200 with replayed=true; changed payload returns 409.",
+                "description": "Stored type is normal (default), recruitment or trip. Recruitment requires tripId and recruitmentType=driver|passenger|group on a public planning trip with room. Trip posts require tripId and optionally select tripDisplayFields. The author must be an active trip member for either attached type. Up to six owned READY image/video assetIds. Identical clientOperationId retries return 200; changed payload returns 409.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4887,7 +4907,7 @@
                 "tags": [
                     "social-post"
                 ],
-                "summary": "Publish a text, media or trip post",
+                "summary": "Publish an ordinary, recruitment or trip post",
                 "parameters": [
                     {
                         "description": "Post and client operation UUID",
@@ -5127,7 +5147,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Omitted fields are preserved. Null clears tripId/locationId only. Text, audience and assetIds cannot be null. assetIds replaces the ordered attachment list; removed assets are queued for deletion. Keep text, a trip attachment or at least one media asset.",
+                "description": "Omitted fields are preserved. Post type and attached trip identity are immutable. Null clears locationId only. archived=true archives without deleting content/ratings; false removes the manual archive flag (Trip eligibility still applies). tripDisplayFields replaces the Trip card whitelist, including [] to hide all optional fields. recruitmentType can be edited on recruitment posts. Null is rejected for body/audience/assets/archive/display fields. assetIds replaces the ordered attachments; removed assets are retired.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5852,6 +5872,146 @@
                     },
                     "503": {
                         "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/posts/{postId}/rating": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A visible, unarchived trip post can be rated by active trip participants after the trip is completed. One rating per user/post; PUT replaces the score. Read aggregates and viewerRating on the post response.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "social-rating"
+                ],
+                "summary": "Set your rating on a trip post",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Post UUID",
+                        "name": "postId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Integer score from 1 to 5",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SetRatingRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Idempotently removes only the caller's rating, including when the post is no longer visible.",
+                "tags": [
+                    "social-rating"
+                ],
+                "summary": "Remove your own rating",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Post UUID",
+                        "name": "postId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -7723,6 +7883,76 @@
                 }
             }
         },
+        "/trips/{tripId}/join": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "No invite token is needed. The trip must be public, planning and have room. Creates a pending request for leader/admin approval. Private or missing trips return 404; closed/full trips or existing membership requests return 409.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "trips"
+                ],
+                "summary": "Request to join a public trip",
+                "parameters": [
+                    {
+                        "description": "Optional introduction, at most 500 characters",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/share.JoinRequest"
+                        }
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Trip UUID",
+                        "name": "tripId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.TripMemberResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/trips/{tripId}/join-requests": {
             "get": {
                 "security": [
@@ -8687,76 +8917,6 @@
                     }
                 }
             }
-        },
-        "/trips/{tripId}/join": {
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "No invite token is needed. The trip must be public, planning and have room. Creates a pending request for leader/admin approval. Private or missing trips return 404; closed/full trips or existing membership requests return 409.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "trips"
-                ],
-                "summary": "Request to join a public trip",
-                "parameters": [
-                    {
-                        "description": "Optional introduction, at most 500 characters",
-                        "name": "body",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/share.JoinRequest"
-                        }
-                    },
-                    {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "Trip UUID",
-                        "name": "tripId",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.TripMemberResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/share.ErrorResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/share.ErrorResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/share.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "$ref": "#/definitions/share.ErrorResponse"
-                        }
-                    }
-                }
-            }
         }
     },
     "definitions": {
@@ -8904,14 +9064,32 @@
                 "available": {
                     "type": "boolean"
                 },
+                "destination": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
+                "endTime": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
                 "name": {
                     "type": "string"
                 },
+                "note": {
+                    "type": "string"
+                },
+                "origin": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
+                "startTime": {
+                    "type": "string"
+                },
                 "status": {
                     "type": "string"
+                },
+                "totalDistance": {
+                    "type": "number"
                 },
                 "type": {
                     "type": "string"
@@ -9536,9 +9714,39 @@
                     "type": "string",
                     "format": "uuid"
                 },
+                "recruitmentType": {
+                    "type": "string",
+                    "enum": [
+                        "driver",
+                        "passenger",
+                        "group"
+                    ]
+                },
+                "tripDisplayFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "totalDistance",
+                            "startTime",
+                            "endTime",
+                            "routeEndpoints",
+                            "note"
+                        ]
+                    }
+                },
                 "tripId": {
                     "type": "string",
                     "format": "uuid"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "normal",
+                        "recruitment",
+                        "trip"
+                    ]
                 }
             }
         },
@@ -9792,6 +10000,19 @@
                 }
             }
         },
+        "request.SetRatingRequest": {
+            "type": "object",
+            "required": [
+                "score"
+            ],
+            "properties": {
+                "score": {
+                    "type": "integer",
+                    "maximum": 5,
+                    "minimum": 1
+                }
+            }
+        },
         "request.SetReactionRequest": {
             "type": "object",
             "required": [
@@ -9979,6 +10200,9 @@
                 "expectedRevision"
             ],
             "properties": {
+                "archived": {
+                    "type": "boolean"
+                },
                 "assetIds": {
                     "type": "array",
                     "items": {
@@ -10004,6 +10228,28 @@
                     "type": "string",
                     "format": "uuid",
                     "x-nullable": true
+                },
+                "recruitmentType": {
+                    "type": "string",
+                    "enum": [
+                        "driver",
+                        "passenger",
+                        "group"
+                    ]
+                },
+                "tripDisplayFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "totalDistance",
+                            "startTime",
+                            "endTime",
+                            "routeEndpoints",
+                            "note"
+                        ]
+                    }
                 },
                 "tripId": {
                     "type": "string",
@@ -11592,6 +11838,15 @@
         "response.PostResponse": {
             "type": "object",
             "properties": {
+                "archiveReason": {
+                    "type": "string"
+                },
+                "archived": {
+                    "type": "boolean"
+                },
+                "archivedAt": {
+                    "type": "string"
+                },
                 "assets": {
                     "type": "array",
                     "items": {
@@ -11613,6 +11868,9 @@
                 "canEdit": {
                     "type": "boolean"
                 },
+                "canRate": {
+                    "type": "boolean"
+                },
                 "commentCount": {
                     "type": "integer"
                 },
@@ -11631,6 +11889,16 @@
                 "location": {
                     "$ref": "#/definitions/common.CatalogLocation"
                 },
+                "ratingAverage": {
+                    "type": "number",
+                    "x-nullable": true
+                },
+                "ratingCount": {
+                    "type": "integer"
+                },
+                "recruitmentType": {
+                    "type": "string"
+                },
                 "replayed": {
                     "type": "boolean"
                 },
@@ -11640,11 +11908,32 @@
                 "tripAttachment": {
                     "$ref": "#/definitions/common.TripAttachment"
                 },
+                "tripDisplayFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "totalDistance",
+                            "startTime",
+                            "endTime",
+                            "routeEndpoints",
+                            "note"
+                        ]
+                    }
+                },
+                "type": {
+                    "type": "string"
+                },
                 "viewerHasBookmarked": {
                     "type": "boolean"
                 },
                 "viewerHasLiked": {
                     "type": "boolean"
+                },
+                "viewerRating": {
+                    "type": "integer",
+                    "x-nullable": true
                 }
             }
         },
@@ -11970,6 +12259,48 @@
                 }
             }
         },
+        "response.TripJoinRequestResponse": {
+            "type": "object",
+            "properties": {
+                "assignedBranchId": {
+                    "type": "string"
+                },
+                "invitorName": {
+                    "type": "string"
+                },
+                "joinedAt": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string",
+                    "example": "member"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "active"
+                },
+                "tripId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "tripName": {
+                    "type": "string"
+                },
+                "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "response.TripListResponse": {
             "type": "object",
             "properties": {
@@ -12028,108 +12359,6 @@
                 },
                 "username": {
                     "type": "string"
-                }
-            }
-        },
-        "response.UploadResponse": {
-            "type": "object",
-            "properties": {
-                "assetId": {
-                    "type": "string"
-                },
-                "expiresAt": {
-                    "type": "string"
-                },
-                "headers": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
-                },
-                "method": {
-                    "type": "string"
-                },
-                "path": {
-                    "type": "string"
-                },
-                "url": {
-                    "type": "string"
-                }
-            }
-        },
-        "response.UserProfileResponse": {
-            "type": "object",
-            "properties": {
-                "avatarUrl": {
-                    "type": "string"
-                },
-                "bio": {
-                    "type": "string"
-                },
-                "createdTime": {
-                    "type": "string"
-                },
-                "displayName": {
-                    "type": "string"
-                },
-                "email": {
-                    "type": "string"
-                },
-                "followerCount": {
-                    "type": "integer"
-                },
-                "followingCount": {
-                    "type": "integer"
-                },
-                "id": {
-                    "type": "string",
-                    "format": "uuid"
-                },
-                "numberPhone": {
-                    "type": "string"
-                },
-                "updatedTime": {
-                    "type": "string"
-                },
-                "username": {
-                    "type": "string"
-                },
-                "vehicleName": {
-                    "type": "string"
-                },
-                "vehicleNote": {
-                    "type": "string"
-                },
-                "viewerIsFollowing": {
-                    "type": "boolean"
-                }
-            }
-        },
-        "share.ErrorResponse": {
-            "type": "object",
-            "properties": {
-                "errors": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
-                },
-                "message": {
-                    "type": "string",
-                    "example": "invalid input"
-                },
-                "status": {
-                    "type": "integer",
-                    "example": 400
-                }
-            }
-        },
-        "share.JoinRequest": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "type": "string",
-                    "maxLength": 500
                 }
             }
         },
@@ -12215,6 +12444,80 @@
                 }
             }
         },
+        "response.UploadResponse": {
+            "type": "object",
+            "properties": {
+                "assetId": {
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "method": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.UserProfileResponse": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "bio": {
+                    "type": "string"
+                },
+                "createdTime": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "followerCount": {
+                    "type": "integer"
+                },
+                "followingCount": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "numberPhone": {
+                    "type": "string"
+                },
+                "updatedTime": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                },
+                "vehicleName": {
+                    "type": "string"
+                },
+                "vehicleNote": {
+                    "type": "string"
+                },
+                "viewerIsFollowing": {
+                    "type": "boolean"
+                }
+            }
+        },
         "route.Endpoint": {
             "type": "object",
             "properties": {
@@ -12237,45 +12540,31 @@
                 }
             }
         },
-        "response.TripJoinRequestResponse": {
+        "share.ErrorResponse": {
             "type": "object",
             "properties": {
-                "assignedBranchId": {
-                    "type": "string"
-                },
-                "invitorName": {
-                    "type": "string"
-                },
-                "joinedAt": {
-                    "type": "string"
+                "errors": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "message": {
-                    "type": "string"
-                },
-                "nickname": {
-                    "type": "string"
-                },
-                "role": {
                     "type": "string",
-                    "example": "member"
+                    "example": "invalid input"
                 },
                 "status": {
+                    "type": "integer",
+                    "example": 400
+                }
+            }
+        },
+        "share.JoinRequest": {
+            "type": "object",
+            "properties": {
+                "message": {
                     "type": "string",
-                    "example": "active"
-                },
-                "tripId": {
-                    "type": "string",
-                    "format": "uuid"
-                },
-                "tripName": {
-                    "type": "string"
-                },
-                "userId": {
-                    "type": "string",
-                    "format": "uuid"
-                },
-                "username": {
-                    "type": "string"
+                    "maxLength": 500
                 }
             }
         }

@@ -15,12 +15,12 @@ func TestParsePostTypeQueryRejectsInvalidEmptyAndRepeatedTypes(t *testing.T) {
 		want  *enum.PostType
 	}{
 		{"", true, nil},
-		{"?type=common", true, new(enum.PostTypeCommon)},
-		{"?type=experiment", true, new(enum.PostTypeExperiment)},
+		{"?type=normal", true, new(enum.PostTypeNormal)},
+		{"?type=trip", true, new(enum.PostTypeTrip)},
 		{"?type=", false, nil},
 		{"?type=unknown", false, nil},
-		{"?type=common&type=experiment", false, nil},
-		{"?type=common&type=common", false, nil},
+		{"?type=normal&type=trip", false, nil},
+		{"?type=normal&type=normal", false, nil},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			recorder := httptest.NewRecorder()

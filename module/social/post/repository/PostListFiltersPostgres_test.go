@@ -47,9 +47,9 @@ func TestPostListFiltersAcrossHTTPPostsFeedsAndBookmarks(t *testing.T) {
 		{Body: "common one"},
 		{Body: "common two"},
 		{Body: "location", LocationID: &location.ID},
-		{Body: "trip", TripID: &trip.ID, HasTripAttachment: true},
-		{Body: "both", TripID: &trip.ID, HasTripAttachment: true, LocationID: &location.ID},
-		{Body: "deleted trip placeholder", HasTripAttachment: true},
+		{Type: enum.PostTypeTrip, Body: "trip", TripID: &trip.ID, HasTripAttachment: true},
+		{Type: enum.PostTypeTrip, Body: "both", TripID: &trip.ID, HasTripAttachment: true, LocationID: &location.ID},
+		{Type: enum.PostTypeTrip, Body: "deleted trip placeholder", HasTripAttachment: true},
 		{Body: "private location", LocationID: &location.ID},
 		{Body: "", HasTripAttachment: true, DeletedAt: &now},
 	}
@@ -114,8 +114,8 @@ func TestPostListFiltersAcrossHTTPPostsFeedsAndBookmarks(t *testing.T) {
 				indexes []int
 			}{
 				{"", []int{0, 1, 2, 3, 4, 5}},
-				{"&type=common", []int{0, 1}},
-				{"&type=experiment", []int{2, 3, 4, 5}},
+				{"&type=normal", []int{0, 1, 2}},
+				{"&type=trip", []int{3, 4, 5}},
 			} {
 				base := path + separator + "limit=1" + tc.filter
 				seen := map[uuid.UUID]bool{}
@@ -148,11 +148,11 @@ func TestPostListFiltersAcrossHTTPPostsFeedsAndBookmarks(t *testing.T) {
 					}
 				}
 			}
-			for _, invalid := range []string{"type=", "type=other", "type=common&type=experiment"} {
+			for _, invalid := range []string{"type=", "type=other", "type=normal&type=trip"} {
 				read(path+separator+invalid, 400)
 			}
-			page := read(path+separator+"type=common&limit=1", 200)
-			read(path+separator+"type=experiment&limit=1&cursor="+url.QueryEscape(page.NextCursor), 400)
+			page := read(path+separator+"type=normal&limit=1", 200)
+			read(path+separator+"type=trip&limit=1&cursor="+url.QueryEscape(page.NextCursor), 400)
 			read(path+separator+"limit=1&cursor="+url.QueryEscape(page.NextCursor), 400)
 		})
 	}
@@ -161,11 +161,11 @@ func TestPostListFiltersAcrossHTTPPostsFeedsAndBookmarks(t *testing.T) {
 		count int
 	}{
 		{"locationId=" + location.ID.String(), 2},
-		{"locationId=" + location.ID.String() + "&type=experiment", 2},
-		{"locationId=" + location.ID.String() + "&type=common", 0},
-		{"tripId=" + trip.ID.String() + "&type=experiment", 2},
-		{"tripId=" + trip.ID.String() + "&type=common", 0},
-		{"authorId=" + author.String() + "&type=common", 2},
+		{"locationId=" + location.ID.String() + "&type=trip", 1},
+		{"locationId=" + location.ID.String() + "&type=normal", 1},
+		{"tripId=" + trip.ID.String() + "&type=trip", 2},
+		{"tripId=" + trip.ID.String() + "&type=normal", 0},
+		{"authorId=" + author.String() + "&type=normal", 3},
 	} {
 		if page := read("/posts?"+tc.query, 200); len(page.Items) != tc.count {
 			t.Fatalf("%s returned %d posts, want %d", tc.query, len(page.Items), tc.count)

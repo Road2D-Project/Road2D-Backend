@@ -1,8 +1,10 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/social/internal/common"
 	"Road-To-Destination-BE/module/social/internal/httpx"
 	"Road-To-Destination-BE/module/social/post/model"
+	"Road-To-Destination-BE/utils/enum"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -18,7 +20,9 @@ import (
 // @Param authorId query string false "Author UUID" format(uuid)
 // @Param tripId query string false "Trip UUID; requires Trip read permission" format(uuid)
 // @Param locationId query string false "Catalog location UUID" format(uuid)
-// @Param type query string false "common: no location/trip; experiment: location or trip attachment; omitted: all" Enums(common,experiment)
+// @Param archived query bool false "Author-only archive management; includes manual and automatically unavailable recruitment posts"
+// @Param recruitmentType query string false "Recruitment category" Enums(driver,passenger,group)
+// @Param type query string false "Stored post type; omitted: all published types" Enums(normal,recruitment,trip)
 // @Success 200 {object} response.PostListResponse
 // @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
 // @Router /posts [get]
@@ -48,7 +52,28 @@ func (ctrl *PostController) HandleListPosts() gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{AuthorID: author, TripID: trip, LocationID: location, Type: postType}, page)
+		archived := false
+		if values, exists := c.Request.URL.Query()["archived"]; exists {
+			if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
+				httpx.RespondWithError(c, common.ErrInvalidInput)
+				return
+			}
+			archived = values[0] == "true"
+		}
+		var recruitmentType *enum.PostRecruitmentType
+		if values, exists := c.Request.URL.Query()["recruitmentType"]; exists {
+			if len(values) != 1 {
+				httpx.RespondWithError(c, common.ErrInvalidInput)
+				return
+			}
+			value, err := enum.PostRecruitmentTypeString(values[0])
+			if err != nil {
+				httpx.RespondWithError(c, common.ErrInvalidInput)
+				return
+			}
+			recruitmentType = &value
+		}
+		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{Archived: archived, RecruitmentType: recruitmentType, AuthorID: author, TripID: trip, LocationID: location, Type: postType}, page)
 		if err != nil {
 			httpx.RespondWithError(c, err)
 			return

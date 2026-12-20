@@ -14,7 +14,7 @@ import (
 // @Security BearerAuth
 // @Param cursor query string false "Opaque, viewer- and query-scoped cursor"
 // @Param limit query int false "Page size (1-50)" default(20)
-// @Param type query string false "common: no location/trip; experiment: location or trip attachment; omitted: all" Enums(common,experiment)
+// @Param type query string false "Stored post type; omitted: all published types" Enums(normal,recruitment,trip)
 // @Success 200 {object} response.BookmarkListResponse
 // @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
 // @Router /me/bookmarks [get]

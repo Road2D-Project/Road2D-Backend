@@ -24,6 +24,9 @@ import (
 	postController "Road-To-Destination-BE/module/social/post/controller"
 	postRepository "Road-To-Destination-BE/module/social/post/repository"
 	postService "Road-To-Destination-BE/module/social/post/service"
+	ratingController "Road-To-Destination-BE/module/social/rating/controller"
+	ratingRepository "Road-To-Destination-BE/module/social/rating/repository"
+	ratingService "Road-To-Destination-BE/module/social/rating/service"
 	reactionController "Road-To-Destination-BE/module/social/reaction/controller"
 	reactionRepository "Road-To-Destination-BE/module/social/reaction/repository"
 	reactionService "Road-To-Destination-BE/module/social/reaction/service"
@@ -73,6 +76,7 @@ func NewSocialModule(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sec
 	follows := followRepository.NewFollowRepository(db)
 	feeds := feedRepository.NewFeedRepository(db, newContextReader)
 	return &Module{controllers: []share.RouterRegistrar{
+		ratingController.NewRatingController(ratingService.NewRatingService(ratingRepository.NewRatingRepository(db)), auth, limiter),
 		postController.NewPostController(postService.NewPostService(posts.Transaction, posts, codec), auth, limiter),
 		commentController.NewCommentController(commentService.NewCommentService(comments.Transaction, comments, codec), auth, limiter),
 		reactionController.NewReactionController(reactionService.NewReactionService(reactions), auth, limiter),

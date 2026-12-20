@@ -2,6 +2,7 @@ package persistence
 
 import (
 	common2 "Road-To-Destination-BE/module/social/internal/common"
+	"Road-To-Destination-BE/utils/enum"
 	"context"
 	"errors"
 
@@ -85,9 +86,53 @@ func PostViews(ctx context.Context, db *gorm.DB, reader PostContextReader, actor
 	for _, id := range saved {
 		bookmarks[id] = true
 	}
+
+	type ratingStats struct {
+		PostID  uuid.UUID
+		Count   int64
+		Average *float64
+		Own     *int
+	}
+	var ratingRows []ratingStats
+	if err := db.Table("post_ratings").Select("post_id, COUNT(*) AS count, AVG(score) AS average, MAX(CASE WHEN user_id=? THEN score END) AS own", actor).Where("post_id IN ?", ids).Group("post_id").Scan(&ratingRows).Error; err != nil {
+		return nil, err
+	}
+	ratings := map[uuid.UUID]ratingStats{}
+	for _, row := range ratingRows {
+		ratings[row.PostID] = row
+	}
 	for _, post := range posts {
-		view := response.PostResponse{ID: post.ID, Body: post.Body, Audience: post.Audience, Revision: post.Revision, CreatedTime: post.CreatedAt, EditedAt: post.EditedAt,
+		view := response.PostResponse{Type: post.Type, RecruitmentType: post.RecruitmentType, TripDisplayFields: post.TripDisplayFields, ArchivedAt: post.ArchivedAt,
+			RatingAverage: ratings[post.ID].Average, RatingCount: ratings[post.ID].Count, ViewerRating: ratings[post.ID].Own, ID: post.ID, Body: post.Body, Audience: post.Audience, Revision: post.Revision, CreatedTime: post.CreatedAt, EditedAt: post.EditedAt,
 			LikeCount: likeMap[post.ID].Count, CommentCount: commentMap[post.ID], ViewerHasLiked: likeMap[post.ID].Own, ViewerHasBookmarked: bookmarks[post.ID], CursorKey: common2.Boundary{CreatedAt: post.CreatedAt, ID: post.ID}}
+		if view.TripDisplayFields == nil {
+			view.TripDisplayFields = []enum.TripDisplayField{}
+		}
+		view.Archived = post.ArchivedAt != nil
+		if view.Archived {
+			view.ArchiveReason = "manual"
+		}
+		if post.Type == enum.PostTypeRecruitment {
+			card, available := TripSummary{}, false
+			if post.TripID != nil {
+				card, available = tripCards[*post.TripID]
+			}
+			reason := ""
+			switch {
+			case !available:
+				reason = "trip_unavailable"
+			case !card.Visibility:
+				reason = "trip_private"
+			case card.Status != enum.TripPlanning:
+				reason = "trip_closed"
+			case card.ActiveMemberCount >= card.MemberLimit:
+				reason = "trip_full"
+			}
+			if reason != "" {
+				view.Archived = true
+				view.ArchiveReason = reason
+			}
+		}
 		view.Assets = assets[post.ID]
 		if view.Assets == nil {
 			view.Assets = []response.PostAssetResponse{}
@@ -103,7 +148,34 @@ func PostViews(ctx context.Context, db *gorm.DB, reader PostContextReader, actor
 			view.TripAttachment = &common2.TripAttachment{Type: "trip"}
 			if post.TripID != nil {
 				if card, ok := tripCards[*post.TripID]; ok {
-					view.TripAttachment = &common2.TripAttachment{Type: "trip", Available: true, ID: &card.ID, Name: card.Name, Status: &card.Status}
+					attachment := &common2.TripAttachment{Type: "trip", Available: true, ID: &card.ID, Name: card.Name}
+					if post.Type == enum.PostTypeTrip {
+						for _, field := range post.TripDisplayFields {
+							switch field {
+							case enum.TripDisplayStatus:
+								attachment.Status = &card.Status
+							case enum.TripDisplayTotalDistance:
+								attachment.TotalDistance = &card.TotalDistance
+							case enum.TripDisplayStartTime:
+								attachment.StartTime = card.StartTime
+							case enum.TripDisplayEndTime:
+								attachment.EndTime = card.EndTime
+							case enum.TripDisplayRouteEndpoints:
+								attachment.Origin = card.Origin
+								attachment.Destination = card.Destination
+							case enum.TripDisplayNote:
+								attachment.Note = &card.Note
+							}
+						}
+						view.CanRate = post.ArchivedAt == nil && card.Status == enum.TripCompleted && card.ViewerIsParticipant
+					} else {
+						attachment.Status = &card.Status
+						attachment.TotalDistance = &card.TotalDistance
+						attachment.StartTime = card.StartTime
+						attachment.Origin = card.Origin
+						attachment.Destination = card.Destination
+					}
+					view.TripAttachment = attachment
 				}
 			}
 		}

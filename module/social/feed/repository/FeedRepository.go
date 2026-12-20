@@ -23,7 +23,7 @@ func NewFeedRepository(db *gorm.DB, readers persistence.ContextReaderFactory) *F
 func (r *FeedRepository) List(ctx context.Context, in model.FeedQuery, key *common.Boundary, limit int) ([]postResponse.PostResponse, error) {
 	var result []postResponse.PostResponse
 	err := persistence.Transaction(ctx, r.db, true, func(tx *gorm.DB) error {
-		query := persistence.VisiblePosts(tx.Model(&postModel.Post{}), in.ViewerID)
+		query := persistence.ListedPosts(tx.Model(&postModel.Post{}), in.ViewerID)
 		query = persistence.FilterPostType(query, in.Type)
 		if in.Mode == enum.FeedModeHome {
 			query = query.Where("posts.author_id = ? OR posts.author_id IN (SELECT following_id FROM user_follows WHERE follower_id = ?)", in.ViewerID, in.ViewerID)

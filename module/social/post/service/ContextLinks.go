@@ -16,6 +16,7 @@ type CatalogLocationValidator interface {
 }
 
 type ContextLinks interface {
+	ValidateAndLockRecruitmentTrip(context.Context, uuid.UUID, uuid.UUID) error
 	TripAttachmentValidator
 	CatalogLocationValidator
 }

@@ -14,6 +14,7 @@ import (
 // Only this adapter translates Trip results/errors into Social contracts.
 type TripSource interface {
 	LockAttachment(context.Context, uuid.UUID, uuid.UUID) error
+	LockRecruitment(context.Context, uuid.UUID, uuid.UUID) error
 	LockCatalogLocation(context.Context, uuid.UUID) error
 	ReadTrips(context.Context, uuid.UUID, []uuid.UUID) ([]tripAccess.TripCard, error)
 	ReadLocations(context.Context, []uuid.UUID) ([]tripAccess.CatalogCard, error)
@@ -43,7 +44,8 @@ func (a *TripAdapter) GetVisibleTripSummaries(ctx context.Context, viewer uuid.U
 	}
 	summaries := make([]persistence.TripSummary, 0, len(rows))
 	for _, row := range rows {
-		summaries = append(summaries, persistence.TripSummary{ID: row.ID, Name: row.Name, Status: row.Status})
+		summaries = append(summaries, persistence.TripSummary{ID: row.ID, Name: row.Name, Status: row.Status,
+			TotalDistance: row.TotalDistance, StartTime: row.StartTime, EndTime: row.EndTime, Note: row.Note, Visibility: row.Visibility, MemberLimit: row.MemberLimit, ActiveMemberCount: row.ActiveMemberCount, ViewerIsParticipant: row.ViewerIsParticipant, Origin: row.Origin, Destination: row.Destination})
 	}
 	return summaries, nil
 }
@@ -61,8 +63,15 @@ func (a *TripAdapter) GetVerifiedCatalogLocations(ctx context.Context, ids []uui
 }
 
 func mapTripError(err error) error {
+	if errors.Is(err, tripAccess.ErrRecruitmentClosed) {
+		return common.ErrConflict
+	}
 	if errors.Is(err, tripAccess.ErrContextNotFound) {
 		return common.ErrNotFound
 	}
 	return err
+}
+
+func (a *TripAdapter) ValidateAndLockRecruitmentTrip(ctx context.Context, actor, id uuid.UUID) error {
+	return mapTripError(a.source.LockRecruitment(ctx, actor, id))
 }

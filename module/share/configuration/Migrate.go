@@ -13,6 +13,7 @@ import (
 	commentModel "Road-To-Destination-BE/module/social/comment/model"
 	followModel "Road-To-Destination-BE/module/social/follow/model"
 	postModel "Road-To-Destination-BE/module/social/post/model"
+	ratingModel "Road-To-Destination-BE/module/social/rating/model"
 	reactionModel "Road-To-Destination-BE/module/social/reaction/model"
 	trackingModel "Road-To-Destination-BE/module/tracking/model"
 	"Road-To-Destination-BE/module/trip/model"
@@ -49,6 +50,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&conversationModel.MessageAttachment{},
 		&outbox.Event{},
 		&postModel.Post{},
+		&ratingModel.PostRating{},
 		&commentModel.PostComment{},
 		&reactionModel.PostReaction{},
 		&bookmarkModel.PostBookmark{},

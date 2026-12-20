@@ -9,8 +9,8 @@ import (
 )
 
 // HandleCreatePost publishes text, media and optional trip attachments.
-// @Summary Publish a text, media or trip post
-// @Description Up to six owned confirmed image/video assetIds, in display order. Assets are claimed atomically and cannot be reused. Identical clientOperationId retries return 200 with replayed=true; changed payload returns 409.
+// @Summary Publish an ordinary, recruitment or trip post
+// @Description Stored type is normal (default), recruitment or trip. Recruitment requires tripId and recruitmentType=driver|passenger|group on a public planning trip with room. Trip posts require tripId and optionally select tripDisplayFields. The author must be an active trip member for either attached type. Up to six owned READY image/video assetIds. Identical clientOperationId retries return 200; changed payload returns 409.
 // @Tags social-post
 // @Produce json
 // @Security BearerAuth

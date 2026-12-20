@@ -9,11 +9,11 @@ import (
 	"strings"
 )
 
-const _PostTypeName = "commonexperiment"
+const _PostTypeName = "normalrecruitmenttrip"
 
-var _PostTypeIndex = [...]uint8{0, 6, 16}
+var _PostTypeIndex = [...]uint8{0, 6, 17, 21}
 
-const _PostTypeLowerName = "commonexperiment"
+const _PostTypeLowerName = "normalrecruitmenttrip"
 
 func (i PostType) String() string {
 	if i < 0 || i >= PostType(len(_PostTypeIndex)-1) {
@@ -26,22 +26,26 @@ func (i PostType) String() string {
 // Re-run the stringer command to generate them again.
 func _PostTypeNoOp() {
 	var x [1]struct{}
-	_ = x[PostTypeCommon-(0)]
-	_ = x[PostTypeExperiment-(1)]
+	_ = x[PostTypeNormal-(0)]
+	_ = x[PostTypeRecruitment-(1)]
+	_ = x[PostTypeTrip-(2)]
 }
 
-var _PostTypeValues = []PostType{PostTypeCommon, PostTypeExperiment}
+var _PostTypeValues = []PostType{PostTypeNormal, PostTypeRecruitment, PostTypeTrip}
 
 var _PostTypeNameToValueMap = map[string]PostType{
-	_PostTypeName[0:6]:       PostTypeCommon,
-	_PostTypeLowerName[0:6]:  PostTypeCommon,
-	_PostTypeName[6:16]:      PostTypeExperiment,
-	_PostTypeLowerName[6:16]: PostTypeExperiment,
+	_PostTypeName[0:6]:        PostTypeNormal,
+	_PostTypeLowerName[0:6]:   PostTypeNormal,
+	_PostTypeName[6:17]:       PostTypeRecruitment,
+	_PostTypeLowerName[6:17]:  PostTypeRecruitment,
+	_PostTypeName[17:21]:      PostTypeTrip,
+	_PostTypeLowerName[17:21]: PostTypeTrip,
 }
 
 var _PostTypeNames = []string{
 	_PostTypeName[0:6],
-	_PostTypeName[6:16],
+	_PostTypeName[6:17],
+	_PostTypeName[17:21],
 }
 
 // PostTypeString retrieves an enum value from the enum constants string name.

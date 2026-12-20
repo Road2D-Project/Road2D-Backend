@@ -49,7 +49,7 @@ func (r *BookmarkRepository) List(ctx context.Context, actor uuid.UUID, postType
 			CreatedAt time.Time
 		}
 		var edges []edge
-		query := persistence.VisiblePosts(tx.Table("post_bookmarks AS saved").Joins("JOIN posts ON posts.id = saved.post_id"), actor).Where("saved.user_id = ?", actor)
+		query := persistence.ListedPosts(tx.Table("post_bookmarks AS saved").Joins("JOIN posts ON posts.id = saved.post_id"), actor).Where("saved.user_id = ?", actor)
 		query = persistence.FilterPostType(query, postType)
 		if err := persistence.BoundaryQuery(query, "saved.", key, false).Select("saved.id, saved.post_id, saved.created_at").Order("saved.created_at DESC, saved.id DESC").Limit(limit).Scan(&edges).Error; err != nil {
 			return err
@@ -63,7 +63,7 @@ func (r *BookmarkRepository) List(ctx context.Context, actor uuid.UUID, postType
 			ids = append(ids, edge.PostID)
 		}
 		var posts []postModel.Post
-		if err := persistence.VisiblePosts(tx.Model(&postModel.Post{}), actor).Where("posts.id IN ?", ids).Find(&posts).Error; err != nil {
+		if err := persistence.ListedPosts(tx.Model(&postModel.Post{}), actor).Where("posts.id IN ?", ids).Find(&posts).Error; err != nil {
 			return err
 		}
 		views, err := persistence.PostViews(ctx, tx, r.newContextReader(tx), actor, posts)
