@@ -1170,6 +1170,38 @@ definitions:
       type:
         type: string
     type: object
+  response.ConversationLink:
+    properties:
+      createdTime:
+        type: string
+      editedAt:
+        type: string
+      messageId:
+        type: string
+      messageSeq:
+        type: integer
+      senderId:
+        type: string
+      senderUsername:
+        type: string
+      text:
+        type: string
+      urls:
+        items:
+          type: string
+        type: array
+    type: object
+  response.ConversationLinksListResponse:
+    properties:
+      hasMore:
+        type: boolean
+      links:
+        items:
+          $ref: '#/definitions/response.ConversationLink'
+        type: array
+      nextCursor:
+        type: string
+    type: object
   response.ConversationListResponse:
     properties:
       conversations:
@@ -2873,6 +2905,54 @@ paths:
       security:
       - BearerAuth: []
       summary: Replay conversation events
+      tags:
+      - chat
+  /conversations/{conversationId}/links:
+    get:
+      description: One item per live text message or media caption, with extracted
+        HTTP(S)/www URLs and sender information. Newest messages first. Only active
+        Trip members can read. No media signing or link previews are required.
+      parameters:
+      - description: Conversation UUID
+        in: path
+        name: conversationId
+        required: true
+        type: string
+      - description: Next cursor from previous page; scoped to viewer and conversation
+        in: query
+        name: cursor
+        type: string
+      - default: 30
+        description: Page size (1-100)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.ConversationLinksListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List shared conversation links
       tags:
       - chat
   /conversations/{conversationId}/media:

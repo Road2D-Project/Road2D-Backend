@@ -21,6 +21,7 @@ var (
 	_ = response.MessageResponse{}
 	_ = response.EventListResponse{}
 	_ = response.ReplayRequiredResponse{}
+	_ = response.ConversationLinksListResponse{}
 )
 
 type ChatController struct {
@@ -28,6 +29,7 @@ type ChatController struct {
 	messages    *service.MessageService
 	state       *service.ConversationStateService
 	media       *service.ConversationMediaService
+	links       *service.ConversationLinksService
 	events      *service.EventReplayService
 	auth        *middleware.AuthenticationMiddleware
 	sendLimiter MessageSendLimiter
@@ -67,6 +69,7 @@ func NewChatController(db *gorm.DB, auth *middleware.AuthenticationMiddleware, s
 		})
 	}
 	ctrl.reads, ctrl.messages = service.NewConversationService(reads), service.NewMessageService(transaction)
+	ctrl.links = service.NewConversationLinksService(reads)
 	ctrl.state, ctrl.events, ctrl.auth, ctrl.sendLimiter = service.NewConversationStateService(transaction), service.NewEventReplayService(reads), auth, sendLimiter
 	return ctrl
 }
@@ -77,6 +80,7 @@ func (ctrl *ChatController) RegisterRoutes(router *gin.RouterGroup) {
 	chat.GET("/:conversationId", ctrl.HandleGetConversation())
 	chat.PATCH("/:conversationId", ctrl.HandleUpdateConversation())
 	chat.GET("/:conversationId/media", ctrl.HandleListConversationMedia())
+	chat.GET("/:conversationId/links", ctrl.HandleListConversationLinks())
 	chat.GET("/:conversationId/messages", ctrl.HandleListMessages())
 	if ctrl.sendLimiter != nil {
 		chat.POST("/:conversationId/messages", ctrl.sendLimiter.RequireLimiter(), ctrl.HandleCreateMessage())
@@ -97,4 +101,5 @@ var (
 	_ service.ConversationEventAppender = (*repository.MutationRepository)(nil)
 	_ service.ConversationInfoStore     = (*repository.MutationRepository)(nil)
 	_ service.ConversationMediaReader   = (*repository.MessageAssetRepository)(nil)
+	_ service.ConversationLinksReader   = (*repository.ConversationRepository)(nil)
 )

@@ -61,6 +61,7 @@ All routes require Bearer authentication and current active Trip membership.
 | GET | `/v1/conversations/:conversationId` | Active member | Detail/summary |
 | PATCH | `/v1/conversations/:conversationId` | Active member | Change shared chat name/avatar |
 | GET | `/v1/conversations/:conversationId/media` | Active member | Shared images/videos, filter by type/sender |
+| GET | `/v1/conversations/:conversationId/links` | Active member | Shared web links from live messages and media captions |
 | GET | `/v1/conversations/:conversationId/messages` | Active member | Before/after sequence history |
 | POST | `/v1/conversations/:conversationId/messages` | Active member | Retry-safe text/media send |
 | PATCH | `/v1/conversations/:conversationId/messages/:messageId` | Sender | Revision-checked text edit |
@@ -74,6 +75,24 @@ History defaults to 30 messages, maximum 100; before/after filters are mutually 
 PATCH the Conversation with `{"name":"Chuyến đi tuyệt vời","avt_url":"https://example.com/chat.png"}`. Both fields are optional, but at least one must be supplied. Name is trimmed and must contain 1–255 Unicode characters. `avt_url` accepts at most 2,048 bytes; null or an empty string removes it. Omitted fields stay unchanged. Every active member can update shared information. Changed values append a public `chat.conversationInfoUpdated` invalidation in the same transaction; clients refetch detail/list. An unchanged patch emits no event.
 
 `GET /v1/conversations/:conversationId/media?type=video&senderId=<uuid>&limit=30` returns `{media, hasMore, nextCursor}`. Omit `type` for both images and videos; supported values are `image` and `video`. Each item contains `assetId`, fresh signed `url`, file metadata, `position`, `messageId`, `messageSeq`, `senderId`, `senderUsername` and `createdTime`. Sender fields are null if the sender account was deleted. Results order by newest Message sequence, then attachment position; pages can split a multi-file Message without skipping files. Pass `nextCursor` as `cursor` with the same filters. Default limit is 30, maximum 100. Deleted Messages, audio and non-READY assets are excluded; inaccessible Conversations return 404 even when the result would be empty.
+
+`GET /v1/conversations/:conversationId/links?limit=30` returns
+`{links, hasMore, nextCursor}`. Each item groups the URLs from one live text
+message or media caption: `messageId`, `messageSeq`, `text`, `urls`, `senderId`,
+`senderUsername`, `createdTime`, and optional `editedAt`. Recognized links start
+with `http://`, `https://`, or `www.` (case-insensitive); `www.` links receive an
+`https://` prefix. Repeated URLs within one message are returned once, in text
+order. Surrounding punctuation is removed and balanced brackets are preserved.
+Bare domains, email addresses, and other URI schemes are not extracted.
+
+Messages sort newest first by sequence. Filtering happens before pagination;
+default limit is 30, maximum 100. Pass `nextCursor` as `cursor` with the same
+viewer and Conversation. Deleted/system Messages are excluded, while edits
+immediately add, remove, or update shared links. Sender fields are null after
+sender deletion. Current active membership is required, including for empty
+results. The response contains no media attachments and does not use R2 signing
+or fetch external pages for link previews. Existing messages work immediately;
+there is no new table, migration, or link backfill.
 
 ## Integration
 
