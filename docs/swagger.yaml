@@ -57,6 +57,13 @@ definitions:
       status:
         example: planning
         type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
       totalDistance:
         type: number
       tripType:
@@ -120,6 +127,8 @@ definitions:
     type: object
   common.UserProfile:
     properties:
+      avatarUrl:
+        type: string
       id:
         type: string
       username:
@@ -427,6 +436,13 @@ definitions:
     - branches
     type: object
   request.ConfirmAvatarRequest:
+    properties:
+      path:
+        type: string
+    required:
+    - path
+    type: object
+  request.ConfirmCoverRequest:
     properties:
       path:
         type: string
@@ -930,6 +946,13 @@ definitions:
         example: admin
         type: string
     type: object
+  request.UpdateTripPreferencesRequest:
+    properties:
+      hidden:
+        type: boolean
+    required:
+    - hidden
+    type: object
   request.UpdateTripRequest:
     properties:
       endTime:
@@ -1235,6 +1258,8 @@ definitions:
         type: string
       messageSeq:
         type: integer
+      senderAvatarUrl:
+        type: string
       senderId:
         type: string
       senderUsername:
@@ -1282,6 +1307,8 @@ definitions:
         type: integer
       position:
         type: integer
+      senderAvatarUrl:
+        type: string
       senderId:
         type: string
       senderUsername:
@@ -1306,6 +1333,8 @@ definitions:
     properties:
       activeMemberCount:
         type: integer
+      avatarUrl:
+        type: string
       avt_url:
         type: string
       id:
@@ -1334,6 +1363,26 @@ definitions:
         type: string
       unreadCount:
         type: integer
+    type: object
+  response.CoverURLResponse:
+    properties:
+      url:
+        type: string
+    type: object
+  response.CoverUploadResponse:
+    properties:
+      expiresAt:
+        type: string
+      headers:
+        additionalProperties:
+          type: string
+        type: object
+      method:
+        type: string
+      path:
+        type: string
+      url:
+        type: string
     type: object
   response.CreateDestinationResponse:
     properties:
@@ -1458,6 +1507,8 @@ definitions:
     type: object
   response.FriendRequestResponse:
     properties:
+      avatarUrl:
+        type: string
       status:
         example: pending
         type: string
@@ -1469,6 +1520,8 @@ definitions:
     type: object
   response.FriendResponse:
     properties:
+      avatarUrl:
+        type: string
       userId:
         format: uuid
         type: string
@@ -1477,6 +1530,8 @@ definitions:
     type: object
   response.FriendSearchHit:
     properties:
+      avatarUrl:
+        type: string
       relation:
         allOf:
         - $ref: '#/definitions/response.FriendRelation'
@@ -1559,6 +1614,8 @@ definitions:
     type: object
   response.GroupMemberResponse:
     properties:
+      avatarUrl:
+        type: string
       invitorName:
         type: string
       joinedAt:
@@ -1608,6 +1665,8 @@ definitions:
     type: object
   response.InvitationResponse:
     properties:
+      avatarUrl:
+        type: string
       groupId:
         format: uuid
         type: string
@@ -1702,6 +1761,10 @@ definitions:
         type: boolean
       kind:
         type: string
+      senderAvatarUrl:
+        type: string
+      senderId:
+        type: string
       text:
         type: string
     type: object
@@ -1729,12 +1792,69 @@ definitions:
         type: string
       revision:
         type: integer
+      senderAvatarUrl:
+        type: string
       senderId:
         type: string
       seq:
         type: integer
       text:
         type: string
+    type: object
+  response.MyTripListResponse:
+    properties:
+      trips:
+        items:
+          $ref: '#/definitions/response.MyTripResponse'
+        type: array
+    type: object
+  response.MyTripResponse:
+    properties:
+      createdTime:
+        type: string
+      endTime:
+        type: string
+      hidden:
+        type: boolean
+      id:
+        format: uuid
+        type: string
+      imageUrl:
+        type: string
+      memberLimit:
+        example: 15
+        type: integer
+      myRole:
+        example: leader
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      ownerId:
+        format: uuid
+        type: string
+      startTime:
+        type: string
+      status:
+        example: planning
+        type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
+      totalDistance:
+        type: number
+      tripType:
+        example: bronze
+        type: string
+      updatedTime:
+        type: string
+      visibility:
+        type: boolean
     type: object
   response.OptionResponse:
     properties:
@@ -2184,6 +2304,13 @@ definitions:
       status:
         example: planning
         type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
       totalDistance:
         type: number
       tripType:
@@ -2240,6 +2367,8 @@ definitions:
     properties:
       assignedBranchId:
         type: string
+      avatarUrl:
+        type: string
       invitorName:
         type: string
       joinedAt:
@@ -2283,6 +2412,8 @@ definitions:
     properties:
       assignedBranchId:
         type: string
+      avatarUrl:
+        type: string
       invitorName:
         type: string
       joinedAt:
@@ -2306,6 +2437,14 @@ definitions:
       username:
         type: string
     type: object
+  response.TripPreferencesResponse:
+    properties:
+      hidden:
+        type: boolean
+      tripId:
+        format: uuid
+        type: string
+    type: object
   response.TripViewerResponse:
     properties:
       activeMemberCount:
@@ -2320,6 +2459,8 @@ definitions:
         x-nullable: true
       endTime:
         type: string
+      hidden:
+        type: boolean
       id:
         format: uuid
         type: string
@@ -2350,6 +2491,13 @@ definitions:
       status:
         example: planning
         type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
       totalDistance:
         type: number
       tripType:
@@ -2382,6 +2530,8 @@ definitions:
       avatarUrl:
         type: string
       bio:
+        type: string
+      coverUrl:
         type: string
       createdTime:
         type: string
@@ -2693,7 +2843,7 @@ paths:
     post:
       description: Returns a private R2 upload URL and required headers. PUT the raw
         image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum
-        5 MB.
+        50 MB.
       parameters:
       - description: Image content type
         in: query
@@ -2768,6 +2918,113 @@ paths:
       security:
       - BearerAuth: []
       summary: Confirm avatar upload
+      tags:
+      - auth
+  /auth/user/cover:
+    delete:
+      description: Removes the stored cover from Storage, then clears coverUrl.
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete cover
+      tags:
+      - auth
+    post:
+      description: Returns a private R2 upload URL and required headers. PUT the raw
+        image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum
+        50 MB.
+      parameters:
+      - description: Image content type
+        in: query
+        name: contentType
+        required: true
+        type: string
+      - description: Exact file size in bytes
+        in: query
+        name: sizeBytes
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.CoverUploadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Sign cover upload
+      tags:
+      - auth
+  /auth/user/cover/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Verifies the R2 object type and size, stores its key, and returns
+        a one-hour viewing URL. path is the key returned by the sign call.
+      parameters:
+      - description: Object key
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.ConfirmCoverRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.CoverURLResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm cover upload
       tags:
       - auth
   /auth/user/forget-password:
@@ -2873,8 +3130,8 @@ paths:
     get:
       description: Return the authenticated user's profile, including display name,
         bio, vehicle name and private vehicle note. An unset display name falls back
-        to username. Avatar URLs are freshly signed. Includes followerCount, followingCount
-        and viewerIsFollowing.
+        to username. Avatar and profile cover URLs are freshly signed. Includes followerCount,
+        followingCount and viewerIsFollowing.
       produces:
       - application/json
       responses:
@@ -3837,6 +4094,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: List friends
@@ -3900,6 +4161,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -3972,6 +4237,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Send friend request
@@ -4022,6 +4291,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Answer a friend request
@@ -4051,6 +4324,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -4528,6 +4805,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Respond to a group invitation
@@ -4577,6 +4858,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Invite a user to a group
@@ -4623,6 +4908,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Request to join a group
@@ -4655,6 +4944,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -4712,6 +5005,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "409":
           description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -4785,6 +5082,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -4875,6 +5176,10 @@ paths:
           description: Forbidden
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update my nickname
@@ -4893,6 +5198,10 @@ paths:
             $ref: '#/definitions/response.InvitationListResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -6628,16 +6937,54 @@ paths:
   /trips:
     get:
       description: Returns trips where the caller is an active member (leader, admin,
-        or member). Each item includes myRole. Left/kicked seats are omitted.
+        or member). Hidden trips are excluded by default; hidden changes only the
+        caller's list. Each item includes myRole, hidden and server-derived timePhase.
+        Left/kicked seats are omitted.
+      parameters:
+      - default: exclude
+        description: Personal visibility filter
+        enum:
+        - exclude
+        - only
+        - include
+        in: query
+        name: hidden
+        type: string
+      - default: updatedTime
+        description: Time field; missing schedule dates sort last
+        enum:
+        - startTime
+        - endTime
+        - createdTime
+        - updatedTime
+        in: query
+        name: sortBy
+        type: string
+      - default: desc
+        description: Time order
+        enum:
+        - asc
+        - desc
+        in: query
+        name: sortOrder
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/response.TripListResponse'
+            $ref: '#/definitions/response.MyTripListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -7391,7 +7738,7 @@ paths:
     post:
       description: Leader or admin. Returns a private R2 upload URL and required headers.
         PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only;
-        default maximum 5 MB.
+        default maximum 50 MB.
       parameters:
       - description: Trip UUID
         format: uuid
@@ -7536,6 +7883,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Accept or decline a trip invitation
@@ -7630,6 +7981,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Invite a user to a trip
@@ -7678,6 +8033,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Request to join a public trip
@@ -7706,6 +8065,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -7765,6 +8128,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "409":
           description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -7834,6 +8201,10 @@ paths:
             $ref: '#/definitions/share.ErrorResponse'
         "403":
           description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -7928,9 +8299,60 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update trip member
+      tags:
+      - trips
+  /trips/{tripId}/preferences:
+    patch:
+      consumes:
+      - application/json
+      description: Active members of any role can hide/unhide their own trip entry.
+        Membership, trip visibility and conversation access are unchanged.
+      parameters:
+      - description: Trip UUID
+        format: uuid
+        in: path
+        name: tripId
+        required: true
+        type: string
+      - description: Explicit hidden true or false
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UpdateTripPreferencesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.TripPreferencesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Hide or unhide a trip in my trips
       tags:
       - trips
   /trips/{tripId}/travels:
@@ -8111,6 +8533,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: List my trip invitations
@@ -8158,6 +8584,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Profile image lookup or signing unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Request to join a trip via invite link
@@ -8168,6 +8598,25 @@ paths:
       description: Authenticated callers can browse public planning trips whose active
         roster is below memberLimit. Private, closed and full trips are omitted before
         the result limit. Invite tokens are never returned.
+      parameters:
+      - default: updatedTime
+        description: Time field; missing dates sort last
+        enum:
+        - startTime
+        - endTime
+        - createdTime
+        - updatedTime
+        in: query
+        name: sortBy
+        type: string
+      - default: desc
+        description: Time order
+        enum:
+        - asc
+        - desc
+        in: query
+        name: sortOrder
+        type: string
       produces:
       - application/json
       responses:
@@ -8175,8 +8624,16 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/response.TripListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:

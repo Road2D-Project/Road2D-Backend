@@ -13,6 +13,7 @@ import (
 // TripMember is a user's seat on one trip. Role and Status omit gorm "default"
 // tags: GORM treats int-backed enumer zero values (leader/invited) as empty.
 type TripMember struct {
+	Hidden bool `json:"-" gorm:"not null;default:false"`
 	utils.Base
 	JoinMessage      string                `json:"-" gorm:"type:varchar(500);not null;default:'';check:chk_trip_join_message,char_length(join_message) <= 500"`
 	TripID           uuid.UUID             `json:"tripId" gorm:"type:uuid;uniqueIndex:idx_trip_user;index;not null" swaggertype:"string" format:"uuid"`

@@ -340,9 +340,10 @@ func (s *TripService) GetTrip(ctx context.Context, tripID, userID uuid.UUID) (*r
 	if row.MyMembershipStatus != nil && !row.MyMembershipStatus.CanRejoin() {
 		canRequest = false
 	}
+	tripView := response.FromTrip(&row.Trip, row.MyRole)
 	return &response.TripViewerResponse{
-		TripResponse: response.FromTrip(&row.Trip, row.MyRole),
-		Origin:       row.Origin, Destination: row.Destination,
+		TripResponse: tripView, Hidden: row.MyHidden,
+		Origin: row.Origin, Destination: row.Destination,
 		ActiveMemberCount:  row.ActiveMemberCount,
 		MyMembershipStatus: row.MyMembershipStatus,
 		CanRequestJoin:     canRequest,
@@ -350,17 +351,19 @@ func (s *TripService) GetTrip(ctx context.Context, tripID, userID uuid.UUID) (*r
 }
 
 // ListActiveTripsForUser returns trips where the caller currently has an active seat.
-func (s *TripService) ListActiveTripsForUser(ctx context.Context, userID uuid.UUID) (*response.TripListResponse, error) {
+func (s *TripService) ListActiveTripsForUser(ctx context.Context, userID uuid.UUID) (*response.MyTripListResponse, error) {
 	rows, err := s.trips.ListActiveTripByUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]response.TripResponse, 0, len(rows))
+	items := make([]response.MyTripResponse, 0, len(rows))
+	now := time.Now().UTC()
 	for i := range rows {
 		role := rows[i].Role
-		items = append(items, response.FromTrip(&rows[i].Trip, &role))
+		out := response.MyTripResponse{TripResponse: response.FromTripAt(&rows[i].Trip, &role, now), Hidden: rows[i].Hidden}
+		items = append(items, out)
 	}
-	return &response.TripListResponse{Trips: items}, nil
+	return &response.MyTripListResponse{Trips: items}, nil
 }
 
 // ListPublicTrips returns trips outsiders can find. Private trips are omitted.
@@ -370,8 +373,9 @@ func (s *TripService) ListPublicTrips(ctx context.Context) (*response.TripListRe
 		return nil, err
 	}
 	items := make([]response.TripResponse, 0, len(rows))
+	now := time.Now().UTC()
 	for i := range rows {
-		items = append(items, response.FromTrip(&rows[i], nil))
+		items = append(items, response.FromTripAt(&rows[i], nil, now))
 	}
 	return &response.TripListResponse{Trips: items}, nil
 }

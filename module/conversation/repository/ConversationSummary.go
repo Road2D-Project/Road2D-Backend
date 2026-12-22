@@ -11,7 +11,7 @@ const conversationSummarySQL = `WITH summaries AS (
 			AND m.seq > read_state.seq AND m.deleted_at IS NULL
 			AND m.kind IN ('text','media','poll') AND m.sender_id IS DISTINCT FROM @userId) AS unread_count,
 		c.next_message_seq - 1 AS last_message_seq, c.next_event_seq - 1 AS summary_version,
-		latest.id AS last_message_id, latest.revision AS last_message_revision,
+		latest.sender_id AS last_message_sender_id, latest.id AS last_message_id, latest.revision AS last_message_revision,
 		COALESCE(latest.kind, 'system') AS last_message_kind,
 		LEFT(latest.text, 160) AS last_message_text,
 		(latest.deleted_at IS NOT NULL) AS last_message_deleted,
@@ -22,6 +22,6 @@ const conversationSummarySQL = `WITH summaries AS (
 	LEFT JOIN conversation_user_states s ON s.conversation_id = c.id AND s.user_id = @userId
 	CROSS JOIN LATERAL (SELECT COALESCE(s.last_read_seq,
 		(SELECT MAX(prior.seq) FROM messages prior WHERE prior.conversation_id = c.id AND prior.created_at < tm.joined_at), 0) AS seq) read_state
-	LEFT JOIN LATERAL (SELECT m.id, m.kind, m.text, m.revision, m.deleted_at, m.created_at
+	LEFT JOIN LATERAL (SELECT m.id, m.sender_id, m.kind, m.text, m.revision, m.deleted_at, m.created_at
 		FROM messages m WHERE m.conversation_id = c.id ORDER BY m.seq DESC LIMIT 1) latest ON TRUE
 )`

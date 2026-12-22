@@ -76,6 +76,8 @@ func TestMyProfileSignsAvatarWithoutMutatingAuthenticatedRecord(t *testing.T) {
 	user.ID = uuid.New()
 	key := user.ID.String() + "/" + uuid.NewString() + ".png"
 	user.AvatarPath = &key
+	coverKey := user.ID.String() + "/" + uuid.NewString() + ".webp"
+	user.CoverPath = &coverKey
 	ctrl.db = testutil.Postgres(t)
 	if err := configuration.AutoMigrate(ctrl.db); err != nil {
 		t.Fatal(err)
@@ -94,12 +96,19 @@ func TestMyProfileSignsAvatarWithoutMutatingAuthenticatedRecord(t *testing.T) {
 	}
 	var out struct {
 		AvatarURL string `json:"avatarUrl"`
+		CoverURL  string `json:"coverUrl"`
 	}
 	if err := json.Unmarshal(recorder.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.AvatarURL, "X-Amz-Signature=") {
 		t.Fatal("avatar viewing URL missing")
+	}
+	if !strings.Contains(out.CoverURL, "X-Amz-Signature=") || !strings.Contains(out.CoverURL, "profile-cover/") {
+		t.Fatal("cover viewing URL missing")
+	}
+	if user.CoverURL != nil || user.CoverPath == nil || *user.CoverPath != coverKey {
+		t.Fatal("cover record was mutated")
 	}
 	if user.AvatarURL != nil || *user.AvatarPath != key {
 		t.Fatal("authenticated record was mutated")

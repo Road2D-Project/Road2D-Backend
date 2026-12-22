@@ -11,7 +11,7 @@ import (
 func (u *UserRepository) FindUserProfile(ctx context.Context, viewer, target uuid.UUID) (*UserProfileRow, error) {
 	var row UserProfileRow
 	result := u.db.WithContext(ctx).Raw(`SELECT u.id,u.created_at,u.updated_at,u.username,
-		u.display_name,u.bio,u.vehicle_name,u.avatar_url,
+		u.display_name,u.bio,u.vehicle_name,u.avatar_url,u.cover_url,
 		CASE WHEN u.id=@viewer THEN u.email ELSE '' END AS email,
 		CASE WHEN u.id=@viewer THEN u.number_phone ELSE '' END AS number_phone,
 		CASE WHEN u.id=@viewer THEN u.vehicle_note ELSE '' END AS vehicle_note,

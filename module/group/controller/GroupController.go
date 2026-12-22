@@ -2,6 +2,7 @@ package controller
 
 import (
 	"Road-To-Destination-BE/middleware"
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/group/model"
 	"Road-To-Destination-BE/module/group/model/request"
 	"Road-To-Destination-BE/module/group/model/response"
@@ -32,6 +33,7 @@ var (
 )
 
 type GroupController struct {
+	avatars     *userview.AvatarResolver
 	db          *gorm.DB
 	redisClient *redis.Client
 	validator   *validator.Validate

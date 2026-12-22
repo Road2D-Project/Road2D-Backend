@@ -8,8 +8,9 @@ import (
 )
 
 type UserProfile struct {
-	ID       uuid.UUID `json:"id"`
-	Username string    `json:"username"`
+	AvatarURL *string   `json:"avatarUrl,omitempty" gorm:"-"`
+	ID        uuid.UUID `json:"id"`
+	Username  string    `json:"username"`
 }
 type TripAttachment struct {
 	Type          string           `json:"type"`

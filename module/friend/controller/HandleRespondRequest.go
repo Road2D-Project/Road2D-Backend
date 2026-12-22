@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -21,6 +22,7 @@ import (
 // @Failure      403     {object}  share.ErrorResponse
 // @Failure      404     {object}  share.ErrorResponse
 // @Failure      409     {object}  share.ErrorResponse
+// @Failure 503 {object} share.ErrorResponse "Profile image lookup or signing unavailable"
 // @Router       /friends/requests/{userId}/respond [post]
 func (ctrl *FriendController) HandleRespondRequest() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -41,6 +43,6 @@ func (ctrl *FriendController) HandleRespondRequest() gin.HandlerFunc {
 			mapFriendError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, updated)
+		userview.WriteJSON(c, http.StatusOK, updated, ctrl.avatars)
 	}
 }

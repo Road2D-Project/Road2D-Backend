@@ -9,16 +9,26 @@ import (
 
 func (ctrl AuthenticationController) resolveAvatarURL(c *gin.Context, user *model.User) error {
 	user.AvatarURL = nil
-	if user.AvatarPath == nil || *user.AvatarPath == "" {
-		return nil
+	user.CoverURL = nil
+	for _, image := range []struct {
+		path      *string
+		url       **string
+		namespace string
+	}{
+		{user.AvatarPath, &user.AvatarURL, objectStorage.AvatarNamespace},
+		{user.CoverPath, &user.CoverURL, objectStorage.ProfileCoverNamespace},
+	} {
+		if image.path == nil || *image.path == "" {
+			continue
+		}
+		if err := objectStorage.ValidateOwnedPath(user.ID.String(), *image.path); err != nil {
+			return err
+		}
+		url, err := ctrl.storage.DownloadURL(c.Request.Context(), image.namespace, *image.path)
+		if err != nil {
+			return err
+		}
+		*image.url = &url
 	}
-	if err := objectStorage.ValidateOwnedPath(user.ID.String(), *user.AvatarPath); err != nil {
-		return err
-	}
-	url, err := ctrl.storage.DownloadURL(c.Request.Context(), objectStorage.AvatarNamespace, *user.AvatarPath)
-	if err != nil {
-		return err
-	}
-	user.AvatarURL = &url
 	return nil
 }

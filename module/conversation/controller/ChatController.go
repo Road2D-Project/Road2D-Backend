@@ -2,6 +2,7 @@ package controller
 
 import (
 	"Road-To-Destination-BE/middleware"
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/conversation/model/response"
 	"Road-To-Destination-BE/module/conversation/repository"
 	"Road-To-Destination-BE/module/conversation/service"
@@ -25,6 +26,7 @@ var (
 )
 
 type ChatController struct {
+	avatars     *userview.AvatarResolver
 	reads       *service.ConversationService
 	messages    *service.MessageService
 	state       *service.ConversationStateService

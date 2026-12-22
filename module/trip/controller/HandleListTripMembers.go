@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/trip/model/response"
 	"net/http"
 
@@ -20,6 +21,7 @@ var _ = response.TripMemberListResponse{}
 // @Success      200     {object}  response.TripMemberListResponse
 // @Failure      401     {object}  share.ErrorResponse
 // @Failure      403     {object}  share.ErrorResponse
+// @Failure 503 {object} share.ErrorResponse "Profile image lookup or signing unavailable"
 // @Router       /trips/{tripId}/members [get]
 func (ctrl *TripController) HandleListTripMembers() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -35,6 +37,6 @@ func (ctrl *TripController) HandleListTripMembers() gin.HandlerFunc {
 			mapTripError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, list)
+		userview.WriteJSON(c, http.StatusOK, list, ctrl.avatars)
 	}
 }

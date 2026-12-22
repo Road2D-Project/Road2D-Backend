@@ -15,6 +15,7 @@ type UserProfileResponse struct {
 	Email             string  `json:"email,omitempty"`
 	NumberPhone       string  `json:"numberPhone,omitempty"`
 	AvatarURL         *string `json:"avatarUrl,omitempty"`
+	CoverURL          *string `json:"coverUrl,omitempty"`
 	FollowerCount     int64   `json:"followerCount"`
 	FollowingCount    int64   `json:"followingCount"`
 	ViewerIsFollowing bool    `json:"viewerIsFollowing"`
@@ -28,6 +29,7 @@ func UserToUserProfileResponse(user *model.User, isOwner bool) UserProfileRespon
 		Bio:         user.Bio,
 		VehicleName: user.VehicleName,
 		AvatarURL:   user.AvatarURL,
+		CoverURL:    user.CoverURL,
 	}
 	if isOwner {
 		response.VehicleNote = &user.VehicleNote

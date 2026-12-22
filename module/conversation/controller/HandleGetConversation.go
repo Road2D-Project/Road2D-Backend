@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"github.com/gin-gonic/gin"
 	"net/http"
 )
@@ -29,6 +30,6 @@ func (ctrl *ChatController) HandleGetConversation() gin.HandlerFunc {
 			mapChatError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, out)
+		userview.WriteJSON(c, http.StatusOK, out, ctrl.avatars)
 	}
 }

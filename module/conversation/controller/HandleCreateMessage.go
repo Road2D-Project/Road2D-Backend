@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/conversation/model/request"
 	"github.com/gin-gonic/gin"
 	"net/http"
@@ -41,6 +42,6 @@ func (ctrl *ChatController) HandleCreateMessage() gin.HandlerFunc {
 		if created {
 			status = http.StatusCreated
 		}
-		c.JSON(status, out)
+		userview.WriteJSON(c, status, out, ctrl.avatars)
 	}
 }

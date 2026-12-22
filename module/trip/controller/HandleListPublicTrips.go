@@ -1,7 +1,10 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/trip/model/request"
 	"Road-To-Destination-BE/module/trip/model/response"
+	"Road-To-Destination-BE/module/trip/repository"
+	"Road-To-Destination-BE/module/trip/service"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -18,6 +21,9 @@ var _ = response.TripListResponse{}
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth
+// @Param sortBy query string false "Time field; missing dates sort last" Enums(startTime,endTime,createdTime,updatedTime) default(updatedTime)
+// @Param sortOrder query string false "Time order" Enums(asc,desc) default(desc)
+// @Failure 400,500 {object} share.ErrorResponse
 // @Success      200  {object}  response.TripListResponse
 // @Failure      401  {object}  share.ErrorResponse
 // @Router       /trips/public [get]
@@ -26,9 +32,13 @@ func (ctrl *TripController) HandleListPublicTrips() gin.HandlerFunc {
 		if currentUserOrAbort(c) == nil {
 			return
 		}
-		list, err := ctrl.tripService().ListPublicTrips(c.Request.Context())
+		var query request.ListPublicTripsRequest
+		if !bindTripListQuery(c, &query, false) {
+			return
+		}
+		list, err := service.NewTripListService(repository.NewTripRepository(ctrl.db)).ListPublic(c.Request.Context(), query)
 		if err != nil {
-			mapTripError(c, err)
+			mapTripListError(c, err)
 			return
 		}
 		ctrl.writeTripResponse(c, http.StatusOK, list)

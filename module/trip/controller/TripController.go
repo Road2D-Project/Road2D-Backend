@@ -2,6 +2,7 @@ package controller
 
 import (
 	"Road-To-Destination-BE/middleware"
+	"Road-To-Destination-BE/module/authentication/userview"
 	mapsclient "Road-To-Destination-BE/module/maps/client"
 	"Road-To-Destination-BE/module/objectStorage"
 	"Road-To-Destination-BE/module/share"
@@ -56,6 +57,7 @@ var (
 )
 
 type TripController struct {
+	avatars         *userview.AvatarResolver
 	db              *gorm.DB
 	redisClient     *redis.Client
 	validator       *validator.Validate
@@ -115,6 +117,7 @@ func (ctrl *TripController) registerTripRoutes(trips *gin.RouterGroup) {
 	trips.GET("", ctrl.HandleListTrips())
 	trips.GET("/public", ctrl.HandleListPublicTrips())
 	trips.GET("/:tripId", ctrl.HandleGetTrip())
+	trips.PATCH("/:tripId/preferences", ctrl.handleActiveTripRole(), ctrl.HandleUpdateTripPreferences())
 	trips.POST("/:tripId/fork", ctrl.handleActiveTripRole(), ctrl.HandleForkTrip())
 	trips.PATCH("/:tripId", ctrl.handleActiveTripRole(), ctrl.requireTripRole(enum.TripRoleLeader, enum.TripRoleAdmin), ctrl.HandleUpdateTrip())
 	trips.POST("/:tripId/image", ctrl.handleActiveTripRole(), ctrl.requireTripRole(enum.TripRoleLeader, enum.TripRoleAdmin), ctrl.HandleRequestTripImage())

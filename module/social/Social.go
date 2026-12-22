@@ -5,6 +5,8 @@ package social
 import (
 	"Road-To-Destination-BE/middleware"
 	assetAccess "Road-To-Destination-BE/module/asset/access"
+	authRepository "Road-To-Destination-BE/module/authentication/repository"
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/share"
 	bookmarkController "Road-To-Destination-BE/module/social/bookmark/controller"
 	bookmarkRepository "Road-To-Destination-BE/module/social/bookmark/repository"
@@ -69,6 +71,7 @@ func NewSocialModule(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sec
 	newContextReader := func(tx *gorm.DB) persistence.PostContextReader {
 		return postReadContext{newTripAdapter(tx), postRepository.NewPostAssets(tx, newAssets(tx))}
 	}
+	avatars := userview.NewAvatarResolver(authRepository.NewUserRepository(db), media)
 	posts := postRepository.NewPostRepository(db, newLinks, newContextReader).WithPostAssets(newAssets)
 	comments := commentRepository.NewCommentRepository(db).WithCommentAssets(func(tx *gorm.DB) persistence.ContentAssetStore { return newAssets(tx) })
 	reactions := reactionRepository.NewReactionRepository(db)
@@ -77,12 +80,12 @@ func NewSocialModule(db *gorm.DB, auth *middleware.AuthenticationMiddleware, sec
 	feeds := feedRepository.NewFeedRepository(db, newContextReader)
 	return &Module{controllers: []share.RouterRegistrar{
 		ratingController.NewRatingController(ratingService.NewRatingService(ratingRepository.NewRatingRepository(db)), auth, limiter),
-		postController.NewPostController(postService.NewPostService(posts.Transaction, posts, codec), auth, limiter),
-		commentController.NewCommentController(commentService.NewCommentService(comments.Transaction, comments, codec), auth, limiter),
+		postController.NewPostController(postService.NewPostService(posts.Transaction, posts, codec), auth, limiter).WithUserAvatars(avatars),
+		commentController.NewCommentController(commentService.NewCommentService(comments.Transaction, comments, codec), auth, limiter).WithUserAvatars(avatars),
 		reactionController.NewReactionController(reactionService.NewReactionService(reactions), auth, limiter),
-		bookmarkController.NewBookmarkController(bookmarkService.NewBookmarkService(bookmarks, bookmarks, codec), auth, limiter),
+		bookmarkController.NewBookmarkController(bookmarkService.NewBookmarkService(bookmarks, bookmarks, codec), auth, limiter).WithUserAvatars(avatars),
 		followController.NewFollowController(followService.NewFollowService(follows, follows, codec).WithAvatarSigner(media), auth, limiter),
-		feedController.NewFeedController(feedService.NewFeedService(feeds, codec), auth),
+		feedController.NewFeedController(feedService.NewFeedService(feeds, codec), auth).WithUserAvatars(avatars),
 	}}, nil
 }
 func (m *Module) RegisterRoutes(router *gin.RouterGroup) {

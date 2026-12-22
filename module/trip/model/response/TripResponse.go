@@ -13,6 +13,7 @@ import (
 // TripResponse is the non-sensitive trip payload. The invite token is never
 // included; mint it with the invite-link endpoint.
 type TripResponse struct {
+	TimePhase     *TripTimePhase  `json:"timePhase" swaggertype:"string" enums:"upcoming,ongoing,past" extensions:"x-nullable"`
 	ID            uuid.UUID       `json:"id" swaggertype:"string" format:"uuid"`
 	OwnerID       uuid.UUID       `json:"ownerId" swaggertype:"string" format:"uuid"`
 	Name          string          `json:"name"`
@@ -36,7 +37,12 @@ type TripListResponse struct {
 }
 
 func FromTrip(trip *model.Trip, role *enum.TripRole) TripResponse {
+	return FromTripAt(trip, role, time.Now().UTC())
+}
+
+func FromTripAt(trip *model.Trip, role *enum.TripRole, now time.Time) TripResponse {
 	return TripResponse{
+		TimePhase:     TimePhaseAt(trip.StartTime, trip.EndTime, now),
 		ID:            trip.ID,
 		OwnerID:       trip.OwnerID,
 		Name:          trip.Name,
