@@ -1,6 +1,7 @@
 package run
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/tracking"
 	trackingRepository "Road-To-Destination-BE/module/tracking/repository"
 	trackingWorker "Road-To-Destination-BE/module/tracking/worker"
@@ -189,6 +190,7 @@ func Run() error {
 		}
 	}()
 	mediaStorage := objectStorage.NewClient()
+	userAvatars := userview.NewAvatarResolver(authenRepo.NewUserRepository(dbConfig.GetDatabase()), mediaStorage)
 	assetCleanup := assetWorker.NewCleanupWorker(assetRepository.NewAssetRepository(dbConfig.GetDatabase()), mediaStorage)
 	// All durable workers run by default; there is no outbox mode switch.
 	assetCleanupDone := make(chan struct{})
@@ -216,12 +218,12 @@ func Run() error {
 		pollModule,
 		socialModule,
 		chattingCtrl,
-		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithPollCards(pollCards).WithMessageAssets(newMessageAssets).
+		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithUserAvatars(userAvatars).WithPollCards(pollCards).WithMessageAssets(newMessageAssets).
 			WithConversationMedia(conversationRepository.NewMessageAssetRepository(dbConfig.GetDatabase(), newMessageMedia)),
 		authenController.NewAuthenticationController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
-		friendController.NewFriendController(dbConfig.GetDatabase(), authMw),
-		groupController.NewGroupController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw),
-		tripController.NewTripController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw, responseCacheMw, goongClient, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
+		friendController.NewFriendController(dbConfig.GetDatabase(), authMw).WithUserAvatars(userAvatars),
+		groupController.NewGroupController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw).WithUserAvatars(userAvatars),
+		tripController.NewTripController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw, responseCacheMw, goongClient, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess).WithUserAvatars(userAvatars),
 		realtimeController.NewLobbyController(authMw, hub, activeTripMemberAuthorizer{db: dbConfig.GetDatabase()}),
 		assetController.NewAssetMediaController(mediaStorage, authMw, dbConfig.GetDatabase()).WithAttachmentReads(assetService.AttachmentAuthorizers{social.NewAssetReadAuthorizer(dbConfig.GetDatabase()), messageAuthorizer}).WithMessageUploads(messageAuthorizer),
 	}

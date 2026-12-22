@@ -13,7 +13,7 @@ import (
 
 // HandleRequestTripImage godoc
 // @Summary      Sign trip image upload
-// @Description  Leader or admin. Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 5 MB.
+// @Description  Leader or admin. Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 50 MB.
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth

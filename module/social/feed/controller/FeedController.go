@@ -2,6 +2,7 @@ package controller
 
 import (
 	"Road-To-Destination-BE/middleware"
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/share"
 	"Road-To-Destination-BE/module/social/feed/service"
 	"Road-To-Destination-BE/module/social/internal/httpx"
@@ -11,6 +12,7 @@ import (
 )
 
 type FeedController struct {
+	avatars *userview.AvatarResolver
 	service *service.FeedService
 	auth    *middleware.AuthenticationMiddleware
 }

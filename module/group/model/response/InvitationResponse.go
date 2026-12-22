@@ -8,6 +8,7 @@ import (
 )
 
 type InvitationResponse struct {
+	AvatarURL   *string               `json:"avatarUrl,omitempty"`
 	Message     string                `json:"message,omitempty"`
 	GroupId     uuid.UUID             `json:"groupId" swaggertype:"string" format:"uuid"`
 	GroupName   string                `json:"groupName"`

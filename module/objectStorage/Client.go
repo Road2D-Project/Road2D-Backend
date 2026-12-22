@@ -17,6 +17,7 @@ import (
 
 const (
 	AvatarNamespace       = "avatar"
+	ProfileCoverNamespace = "profile-cover"
 	TripNamespace         = "trip"
 	uploadLifetime        = 15 * time.Minute
 	downloadLifetime      = time.Hour

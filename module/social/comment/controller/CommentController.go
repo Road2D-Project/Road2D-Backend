@@ -2,6 +2,7 @@ package controller
 
 import (
 	"Road-To-Destination-BE/middleware"
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/share"
 	"Road-To-Destination-BE/module/social/comment/model/response"
 	"Road-To-Destination-BE/module/social/comment/service"
@@ -11,6 +12,7 @@ import (
 )
 
 type CommentController struct {
+	avatars *userview.AvatarResolver
 	service *service.CommentService
 	auth    *middleware.AuthenticationMiddleware
 	limiter httpx.WriteLimiter

@@ -7,6 +7,7 @@ import (
 )
 
 type ConversationMedia struct {
+	SenderAvatarURL *string `json:"senderAvatarUrl,omitempty"`
 	MessageAsset
 	MessageID      uuid.UUID  `json:"messageId"`
 	MessageSeq     int64      `json:"messageSeq"`

@@ -304,7 +304,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 5 MB.",
+                "description": "Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 50 MB.",
                 "produces": [
                     "application/json"
                 ],
@@ -435,6 +435,169 @@ const docTemplate = `{
                     },
                     "413": {
                         "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/user/cover": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 50 MB.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign cover upload",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Image content type",
+                        "name": "contentType",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Exact file size in bytes",
+                        "name": "sizeBytes",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.CoverUploadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the stored cover from Storage, then clears coverUrl.",
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Delete cover",
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/user/cover/confirm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Verifies the R2 object type and size, stores its key, and returns a one-hour viewing URL. path is the key returned by the sign call.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Confirm cover upload",
+                "parameters": [
+                    {
+                        "description": "Object key",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.ConfirmCoverRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.CoverURLResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -593,7 +756,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.",
+                "description": "Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar and profile cover URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.",
                 "produces": [
                     "application/json"
                 ],
@@ -2117,6 +2280,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -2163,6 +2332,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -2222,6 +2397,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -2349,6 +2530,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -2392,6 +2579,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -2929,6 +3122,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -3206,6 +3405,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -3279,6 +3484,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -3349,6 +3560,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -3399,6 +3616,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -3483,6 +3706,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -3592,6 +3821,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -3721,6 +3956,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -6424,6 +6665,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -6490,6 +6737,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -7489,7 +7742,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Leader or admin. Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 5 MB.",
+                "description": "Leader or admin. Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 50 MB.",
                 "produces": [
                     "application/json"
                 ],
@@ -7749,6 +8002,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -7887,6 +8146,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -7957,6 +8222,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -8001,6 +8272,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -8085,6 +8362,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -8188,6 +8471,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -8323,6 +8612,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Profile image lookup or signing unavailable",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -9107,6 +9402,9 @@ const docTemplate = `{
         "common.UserProfile": {
             "type": "object",
             "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -9568,6 +9866,17 @@ const docTemplate = `{
             }
         },
         "request.ConfirmAvatarRequest": {
+            "type": "object",
+            "required": [
+                "path"
+            ],
+            "properties": {
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "request.ConfirmCoverRequest": {
             "type": "object",
             "required": [
                 "path"
@@ -10753,6 +11062,9 @@ const docTemplate = `{
                 "messageSeq": {
                     "type": "integer"
                 },
+                "senderAvatarUrl": {
+                    "type": "string"
+                },
                 "senderId": {
                     "type": "string"
                 },
@@ -10825,6 +11137,9 @@ const docTemplate = `{
                 "position": {
                     "type": "integer"
                 },
+                "senderAvatarUrl": {
+                    "type": "string"
+                },
                 "senderId": {
                     "type": "string"
                 },
@@ -10861,6 +11176,9 @@ const docTemplate = `{
             "properties": {
                 "activeMemberCount": {
                     "type": "integer"
+                },
+                "avatarUrl": {
+                    "type": "string"
                 },
                 "avt_url": {
                     "type": "string"
@@ -10903,6 +11221,37 @@ const docTemplate = `{
                 },
                 "unreadCount": {
                     "type": "integer"
+                }
+            }
+        },
+        "response.CoverURLResponse": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.CoverUploadResponse": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "method": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
                 }
             }
         },
@@ -11092,6 +11441,9 @@ const docTemplate = `{
         "response.FriendRequestResponse": {
             "type": "object",
             "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
                 "status": {
                     "type": "string",
                     "example": "pending"
@@ -11108,6 +11460,9 @@ const docTemplate = `{
         "response.FriendResponse": {
             "type": "object",
             "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
                 "userId": {
                     "type": "string",
                     "format": "uuid"
@@ -11120,6 +11475,9 @@ const docTemplate = `{
         "response.FriendSearchHit": {
             "type": "object",
             "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
                 "relation": {
                     "allOf": [
                         {
@@ -11248,6 +11606,9 @@ const docTemplate = `{
         "response.GroupMemberResponse": {
             "type": "object",
             "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
                 "invitorName": {
                     "type": "string"
                 },
@@ -11320,6 +11681,9 @@ const docTemplate = `{
         "response.InvitationResponse": {
             "type": "object",
             "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
                 "groupId": {
                     "type": "string",
                     "format": "uuid"
@@ -11463,6 +11827,12 @@ const docTemplate = `{
                 "kind": {
                     "type": "string"
                 },
+                "senderAvatarUrl": {
+                    "type": "string"
+                },
+                "senderId": {
+                    "type": "string"
+                },
                 "text": {
                     "type": "string"
                 }
@@ -11503,6 +11873,9 @@ const docTemplate = `{
                 },
                 "revision": {
                     "type": "integer"
+                },
+                "senderAvatarUrl": {
+                    "type": "string"
                 },
                 "senderId": {
                     "type": "string"
@@ -12273,6 +12646,9 @@ const docTemplate = `{
                 "assignedBranchId": {
                     "type": "string"
                 },
+                "avatarUrl": {
+                    "type": "string"
+                },
                 "invitorName": {
                     "type": "string"
                 },
@@ -12335,6 +12711,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "assignedBranchId": {
+                    "type": "string"
+                },
+                "avatarUrl": {
                     "type": "string"
                 },
                 "invitorName": {
@@ -12485,6 +12864,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "bio": {
+                    "type": "string"
+                },
+                "coverUrl": {
                     "type": "string"
                 },
                 "createdTime": {

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/social/internal/httpx"
 	"net/http"
 
@@ -42,6 +43,6 @@ func (ctrl *CommentController) HandleListReplies() gin.HandlerFunc {
 			httpx.RespondWithError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, out)
+		userview.WriteJSON(c, http.StatusOK, out, ctrl.avatars)
 	}
 }

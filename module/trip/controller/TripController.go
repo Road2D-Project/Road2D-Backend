@@ -2,6 +2,7 @@ package controller
 
 import (
 	"Road-To-Destination-BE/middleware"
+	"Road-To-Destination-BE/module/authentication/userview"
 	mapsclient "Road-To-Destination-BE/module/maps/client"
 	"Road-To-Destination-BE/module/objectStorage"
 	"Road-To-Destination-BE/module/share"
@@ -56,6 +57,7 @@ var (
 )
 
 type TripController struct {
+	avatars         *userview.AvatarResolver
 	db              *gorm.DB
 	redisClient     *redis.Client
 	validator       *validator.Validate

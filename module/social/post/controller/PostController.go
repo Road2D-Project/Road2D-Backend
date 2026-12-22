@@ -2,6 +2,7 @@ package controller
 
 import (
 	"Road-To-Destination-BE/middleware"
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/share"
 	"Road-To-Destination-BE/module/social/internal/httpx"
 	"Road-To-Destination-BE/module/social/post/model/response"
@@ -11,6 +12,7 @@ import (
 )
 
 type PostController struct {
+	avatars *userview.AvatarResolver
 	service *service.PostService
 	auth    *middleware.AuthenticationMiddleware
 	limiter httpx.WriteLimiter

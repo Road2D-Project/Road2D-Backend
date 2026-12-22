@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/group/model/request"
 	"net/http"
 
@@ -21,6 +22,7 @@ import (
 // @Failure      400      {object}  share.ErrorResponse
 // @Failure      401      {object}  share.ErrorResponse
 // @Failure      403      {object}  share.ErrorResponse
+// @Failure 503 {object} share.ErrorResponse "Profile image lookup or signing unavailable"
 // @Router       /groups/{groupId}/members/{userId} [patch]
 func (ctrl *GroupController) HandleUpdateMember() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -52,6 +54,6 @@ func (ctrl *GroupController) HandleUpdateMember() gin.HandlerFunc {
 			mapGroupError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, updated)
+		userview.WriteJSON(c, http.StatusOK, updated, ctrl.avatars)
 	}
 }

@@ -8,6 +8,7 @@ import (
 )
 
 type ConversationResponse struct {
+	AvatarURL           *string         `json:"avatarUrl"`
 	ID                  uuid.UUID       `json:"id"`
 	TripID              uuid.UUID       `json:"tripId"`
 	Name                string          `json:"name"`

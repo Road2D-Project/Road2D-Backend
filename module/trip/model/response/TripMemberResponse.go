@@ -10,6 +10,7 @@ import (
 )
 
 type TripMemberResponse struct {
+	AvatarURL        *string               `json:"avatarUrl,omitempty"`
 	TripID           uuid.UUID             `json:"tripId" swaggertype:"string" format:"uuid"`
 	TripName         string                `json:"tripName,omitempty"`
 	UserID           uuid.UUID             `json:"userId" swaggertype:"string" format:"uuid"`

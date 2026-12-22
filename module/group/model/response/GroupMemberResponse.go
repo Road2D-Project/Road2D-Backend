@@ -9,6 +9,7 @@ import (
 )
 
 type GroupMemberResponse struct {
+	AvatarURL   *string               `json:"avatarUrl,omitempty"`
 	UserId      uuid.UUID             `json:"userId" swaggertype:"string" format:"uuid"`
 	UserName    string                `json:"userName"`
 	Nickname    string                `json:"nickname"`

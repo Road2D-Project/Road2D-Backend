@@ -104,3 +104,11 @@ Avatar/cover workflows retain their existing path-based metadata confirmation; t
 ## References
 
 [Adapter boundary](../../module/objectStorage/README.md), [R2 Go SDK](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/), [presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), [CORS](https://developers.cloudflare.com/r2/buckets/cors/).
+
+## Profile covers and user summaries
+
+Profile covers use the same image upload/confirm workflow under
+`/v1/auth/user/cover`, with the separate `profile-cover` namespace and
+`users.cover_url` key column (V20). User summaries sign avatars on each authorized
+HTTP response; signed URLs are not stored in the database. See
+[the user images contract](../specifications/user-images.md) for response fields.

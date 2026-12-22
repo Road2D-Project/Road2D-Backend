@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,7 @@ import (
 // @Security     BearerAuth
 // @Success      200  {object}  response.InvitationListResponse
 // @Failure      401  {object}  share.ErrorResponse
+// @Failure 503 {object} share.ErrorResponse "Profile image lookup or signing unavailable"
 // @Router       /groups/invitations [get]
 func (ctrl *GroupController) HandleListInvitations() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -26,6 +28,6 @@ func (ctrl *GroupController) HandleListInvitations() gin.HandlerFunc {
 			mapGroupError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, list)
+		userview.WriteJSON(c, http.StatusOK, list, ctrl.avatars)
 	}
 }

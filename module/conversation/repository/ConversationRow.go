@@ -17,6 +17,7 @@ type ConversationRow struct {
 	UnreadCount         int64
 	LastReadSeq         int64
 	LastMessageSeq      int64
+	LastMessageSenderID *uuid.UUID
 	LastMessageID       *uuid.UUID
 	LastMessageRevision *int64
 	LastMessageKind     enum.MessageKind

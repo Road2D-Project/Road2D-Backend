@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/social/comment/model/request"
 	"Road-To-Destination-BE/module/social/internal/httpx"
 	"net/http"
@@ -43,6 +44,6 @@ func (ctrl *CommentController) HandleCreateComment() gin.HandlerFunc {
 		if out.Replayed {
 			status = http.StatusOK
 		}
-		c.JSON(status, out)
+		userview.WriteJSON(c, status, out, ctrl.avatars)
 	}
 }

@@ -42,6 +42,9 @@ var (
 	_ = request.ConfirmAvatarRequest{}
 	_ = response.AvatarUploadResponse{}
 	_ = response.AvatarURLResponse{}
+	_ = request.ConfirmCoverRequest{}
+	_ = response.CoverUploadResponse{}
+	_ = response.CoverURLResponse{}
 	_ = request.UpdateUserProfileRequest{}
 	_ = response.UserProfileResponse{}
 	_ = share.ErrorResponse{}
@@ -76,6 +79,9 @@ func (ctrl AuthenticationController) RegisterRoutes(router *gin.RouterGroup) {
 		nodeGroup.POST("/user/avatar", auth.RequireAuth(), ctrl.HandleRequestAvatar())
 		nodeGroup.POST("/user/avatar/confirm", auth.RequireAuth(), ctrl.HandleConfirmAvatar())
 		nodeGroup.DELETE("/user/avatar", auth.RequireAuth(), ctrl.HandleDeleteAvatar())
+		nodeGroup.POST("/user/cover", auth.RequireAuth(), ctrl.HandleRequestCover())
+		nodeGroup.POST("/user/cover/confirm", auth.RequireAuth(), ctrl.HandleConfirmCover())
+		nodeGroup.DELETE("/user/cover", auth.RequireAuth(), ctrl.HandleDeleteCover())
 		nodeGroup.GET("/user/:id", auth.RequireAuth(), ctrl.HandleGetUserProfile())
 		nodeGroup.POST("/user/refresh", ctrl.rateLimiter.RequireIPLimiter(), ctrl.HandleRefreshToken())
 		nodeGroup.POST("/user/logout", ctrl.rateLimiter.RequireIPLimiter(), ctrl.HandleLogout())
@@ -354,7 +360,7 @@ func (ctrl AuthenticationController) HandleResetPassword() gin.HandlerFunc {
 
 // HandleMyProfile godoc
 // @Summary      My profile
-// @Description  Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.
+// @Description  Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar and profile cover URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.
 // @Tags         auth
 // @Produce      json
 // @Security     BearerAuth

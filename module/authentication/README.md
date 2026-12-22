@@ -70,3 +70,10 @@ PostgreSQL HTTP tests. Set `ROAD2D_TEST_POSTGRES_DSN` to a disposable test serve
 and run `go test ./module/authentication/... ./module/share/configuration/...`.
 Integration tests create their own schemas. See [Swagger](../../docs/swagger.json)
 for the generated request and response schemas.
+
+## User images
+
+Profiles expose freshly signed `avatarUrl` and `coverUrl`. Cover mutations use
+`POST /auth/user/cover`, `POST /auth/user/cover/confirm`, and `DELETE /auth/user/cover`.
+See [user image responses and cover workflow](../../docs/specifications/user-images.md)
+for the contract, avatar-bearing lists, URL expiry and V20 migration.

@@ -15,7 +15,7 @@ import (
 
 // HandleRequestAvatar godoc
 // @Summary      Sign avatar upload
-// @Description  Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 5 MB.
+// @Description  Returns a private R2 upload URL and required headers. PUT the raw image bytes, then confirm with path. PNG, JPEG, and WebP only; default maximum 50 MB.
 // @Tags         auth
 // @Produce      json
 // @Security     BearerAuth

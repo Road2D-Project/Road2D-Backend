@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"net/http"
 	"strconv"
 
@@ -50,6 +51,6 @@ func (ctrl *ChatController) HandleListConversationLinks() gin.HandlerFunc {
 			mapChatError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, out)
+		userview.WriteJSON(c, http.StatusOK, out, ctrl.avatars)
 	}
 }

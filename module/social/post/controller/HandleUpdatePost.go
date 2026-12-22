@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/social/internal/httpx"
 	"Road-To-Destination-BE/module/social/post/model/request"
 	"net/http"
@@ -39,6 +40,6 @@ func (ctrl *PostController) HandleUpdatePost() gin.HandlerFunc {
 			httpx.RespondWithError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, out)
+		userview.WriteJSON(c, http.StatusOK, out, ctrl.avatars)
 	}
 }

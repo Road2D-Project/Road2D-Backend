@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/social/internal/httpx"
 	"Road-To-Destination-BE/module/social/post/model/request"
 	"net/http"
@@ -38,6 +39,6 @@ func (ctrl *PostController) HandleCreatePost() gin.HandlerFunc {
 		if out.Replayed {
 			status = http.StatusOK
 		}
-		c.JSON(status, out)
+		userview.WriteJSON(c, status, out, ctrl.avatars)
 	}
 }

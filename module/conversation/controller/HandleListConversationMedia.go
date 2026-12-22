@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"Road-To-Destination-BE/module/authentication/userview"
 	"net/http"
 
 	"Road-To-Destination-BE/module/conversation/model/request"
@@ -41,6 +42,6 @@ func (ctrl *ChatController) HandleListConversationMedia() gin.HandlerFunc {
 			mapChatError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, out)
+		userview.WriteJSON(c, http.StatusOK, out, ctrl.avatars)
 	}
 }

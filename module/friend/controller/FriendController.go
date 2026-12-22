@@ -3,6 +3,7 @@ package controller
 import (
 	"Road-To-Destination-BE/middleware"
 	authRepo "Road-To-Destination-BE/module/authentication/repository"
+	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/friend/model/response"
 	"Road-To-Destination-BE/module/friend/repository"
 	"Road-To-Destination-BE/module/friend/service"
@@ -23,8 +24,9 @@ var (
 )
 
 type FriendController struct {
-	db   *gorm.DB
-	auth *middleware.AuthenticationMiddleware
+	avatars *userview.AvatarResolver
+	db      *gorm.DB
+	auth    *middleware.AuthenticationMiddleware
 }
 
 func NewFriendController(db *gorm.DB, auth *middleware.AuthenticationMiddleware) *FriendController {
