@@ -18,6 +18,7 @@ type TripViewerRow struct {
 	Destination        *route.Endpoint `gorm:"-"`
 	ActiveMemberCount  int
 	MyMembershipStatus *enum.MembershipStatus
+	MyHidden           *bool
 	MyRole             *enum.TripRole
 }
 
@@ -27,7 +28,8 @@ func (r *TripRepository) FindTripForViewer(ctx context.Context, tripID, userID u
 		result := tx.Raw(`SELECT t.*,
 		(SELECT COUNT(*) FROM trip_members m WHERE m.trip_id=t.id AND m.status='active') AS active_member_count,
 		me.status AS my_membership_status,
-		CASE WHEN me.status='active' THEN me.role END AS my_role
+		CASE WHEN me.status='active' THEN me.role END AS my_role,
+ CASE WHEN me.status='active' THEN me.hidden END AS my_hidden
 		FROM trips t LEFT JOIN trip_members me ON me.trip_id=t.id AND me.user_id=?
 		WHERE t.id=? AND (t.visibility OR me.status='active')`, userID, tripID).Scan(&row)
 		if result.Error != nil {

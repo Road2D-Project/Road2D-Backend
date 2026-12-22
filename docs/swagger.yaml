@@ -57,6 +57,13 @@ definitions:
       status:
         example: planning
         type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
       totalDistance:
         type: number
       tripType:
@@ -939,6 +946,13 @@ definitions:
         example: admin
         type: string
     type: object
+  request.UpdateTripPreferencesRequest:
+    properties:
+      hidden:
+        type: boolean
+    required:
+    - hidden
+    type: object
   request.UpdateTripRequest:
     properties:
       endTime:
@@ -1787,6 +1801,61 @@ definitions:
       text:
         type: string
     type: object
+  response.MyTripListResponse:
+    properties:
+      trips:
+        items:
+          $ref: '#/definitions/response.MyTripResponse'
+        type: array
+    type: object
+  response.MyTripResponse:
+    properties:
+      createdTime:
+        type: string
+      endTime:
+        type: string
+      hidden:
+        type: boolean
+      id:
+        format: uuid
+        type: string
+      imageUrl:
+        type: string
+      memberLimit:
+        example: 15
+        type: integer
+      myRole:
+        example: leader
+        type: string
+      name:
+        type: string
+      note:
+        type: string
+      ownerId:
+        format: uuid
+        type: string
+      startTime:
+        type: string
+      status:
+        example: planning
+        type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
+      totalDistance:
+        type: number
+      tripType:
+        example: bronze
+        type: string
+      updatedTime:
+        type: string
+      visibility:
+        type: boolean
+    type: object
   response.OptionResponse:
     properties:
       id:
@@ -2235,6 +2304,13 @@ definitions:
       status:
         example: planning
         type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
       totalDistance:
         type: number
       tripType:
@@ -2361,6 +2437,14 @@ definitions:
       username:
         type: string
     type: object
+  response.TripPreferencesResponse:
+    properties:
+      hidden:
+        type: boolean
+      tripId:
+        format: uuid
+        type: string
+    type: object
   response.TripViewerResponse:
     properties:
       activeMemberCount:
@@ -2375,6 +2459,8 @@ definitions:
         x-nullable: true
       endTime:
         type: string
+      hidden:
+        type: boolean
       id:
         format: uuid
         type: string
@@ -2405,6 +2491,13 @@ definitions:
       status:
         example: planning
         type: string
+      timePhase:
+        enum:
+        - upcoming
+        - ongoing
+        - past
+        type: string
+        x-nullable: true
       totalDistance:
         type: number
       tripType:
@@ -6844,16 +6937,54 @@ paths:
   /trips:
     get:
       description: Returns trips where the caller is an active member (leader, admin,
-        or member). Each item includes myRole. Left/kicked seats are omitted.
+        or member). Hidden trips are excluded by default; hidden changes only the
+        caller's list. Each item includes myRole, hidden and server-derived timePhase.
+        Left/kicked seats are omitted.
+      parameters:
+      - default: exclude
+        description: Personal visibility filter
+        enum:
+        - exclude
+        - only
+        - include
+        in: query
+        name: hidden
+        type: string
+      - default: updatedTime
+        description: Time field; missing schedule dates sort last
+        enum:
+        - startTime
+        - endTime
+        - createdTime
+        - updatedTime
+        in: query
+        name: sortBy
+        type: string
+      - default: desc
+        description: Time order
+        enum:
+        - asc
+        - desc
+        in: query
+        name: sortOrder
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/response.TripListResponse'
+            $ref: '#/definitions/response.MyTripListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:
@@ -8177,6 +8308,53 @@ paths:
       summary: Update trip member
       tags:
       - trips
+  /trips/{tripId}/preferences:
+    patch:
+      consumes:
+      - application/json
+      description: Active members of any role can hide/unhide their own trip entry.
+        Membership, trip visibility and conversation access are unchanged.
+      parameters:
+      - description: Trip UUID
+        format: uuid
+        in: path
+        name: tripId
+        required: true
+        type: string
+      - description: Explicit hidden true or false
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UpdateTripPreferencesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.TripPreferencesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Hide or unhide a trip in my trips
+      tags:
+      - trips
   /trips/{tripId}/travels:
     get:
       description: Returns the travels already stored for the saved branches, one
@@ -8420,6 +8598,25 @@ paths:
       description: Authenticated callers can browse public planning trips whose active
         roster is below memberLimit. Private, closed and full trips are omitted before
         the result limit. Invite tokens are never returned.
+      parameters:
+      - default: updatedTime
+        description: Time field; missing dates sort last
+        enum:
+        - startTime
+        - endTime
+        - createdTime
+        - updatedTime
+        in: query
+        name: sortBy
+        type: string
+      - default: desc
+        description: Time order
+        enum:
+        - asc
+        - desc
+        in: query
+        name: sortOrder
+        type: string
       produces:
       - application/json
       responses:
@@ -8427,8 +8624,16 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/response.TripListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "500":
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/share.ErrorResponse'
       security:

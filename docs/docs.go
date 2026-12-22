@@ -6541,7 +6541,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns trips where the caller is an active member (leader, admin, or member). Each item includes myRole. Left/kicked seats are omitted.",
+                "description": "Returns trips where the caller is an active member (leader, admin, or member). Hidden trips are excluded by default; hidden changes only the caller's list. Each item includes myRole, hidden and server-derived timePhase. Left/kicked seats are omitted.",
                 "produces": [
                     "application/json"
                 ],
@@ -6549,15 +6549,65 @@ const docTemplate = `{
                     "trips"
                 ],
                 "summary": "List my trips",
+                "parameters": [
+                    {
+                        "enum": [
+                            "exclude",
+                            "only",
+                            "include"
+                        ],
+                        "type": "string",
+                        "default": "exclude",
+                        "description": "Personal visibility filter",
+                        "name": "hidden",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "startTime",
+                            "endTime",
+                            "createdTime",
+                            "updatedTime"
+                        ],
+                        "type": "string",
+                        "default": "updatedTime",
+                        "description": "Time field; missing schedule dates sort last",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ],
+                        "type": "string",
+                        "default": "desc",
+                        "description": "Time order",
+                        "name": "sortOrder",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.TripListResponse"
+                            "$ref": "#/definitions/response.MyTripListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -6765,6 +6815,32 @@ const docTemplate = `{
                     "trips"
                 ],
                 "summary": "List public trips",
+                "parameters": [
+                    {
+                        "enum": [
+                            "startTime",
+                            "endTime",
+                            "createdTime",
+                            "updatedTime"
+                        ],
+                        "type": "string",
+                        "default": "updatedTime",
+                        "description": "Time field; missing dates sort last",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "asc",
+                            "desc"
+                        ],
+                        "type": "string",
+                        "default": "desc",
+                        "description": "Time order",
+                        "name": "sortOrder",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -6772,8 +6848,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/response.TripListResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/share.ErrorResponse"
                         }
@@ -8625,6 +8713,77 @@ const docTemplate = `{
                 }
             }
         },
+        "/trips/{tripId}/preferences": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Active members of any role can hide/unhide their own trip entry. Membership, trip visibility and conversation access are unchanged.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "trips"
+                ],
+                "summary": "Hide or unhide a trip in my trips",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Trip UUID",
+                        "name": "tripId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Explicit hidden true or false",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.UpdateTripPreferencesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.TripPreferencesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/trips/{tripId}/travels": {
             "get": {
                 "security": [
@@ -9305,6 +9464,15 @@ const docTemplate = `{
                 "status": {
                     "type": "string",
                     "example": "planning"
+                },
+                "timePhase": {
+                    "type": "string",
+                    "enum": [
+                        "upcoming",
+                        "ongoing",
+                        "past"
+                    ],
+                    "x-nullable": true
                 },
                 "totalDistance": {
                     "type": "number"
@@ -10602,6 +10770,17 @@ const docTemplate = `{
                 }
             }
         },
+        "request.UpdateTripPreferencesRequest": {
+            "type": "object",
+            "required": [
+                "hidden"
+            ],
+            "properties": {
+                "hidden": {
+                    "type": "boolean"
+                }
+            }
+        },
         "request.UpdateTripRequest": {
             "type": "object",
             "properties": {
@@ -11888,6 +12067,85 @@ const docTemplate = `{
                 }
             }
         },
+        "response.MyTripListResponse": {
+            "type": "object",
+            "properties": {
+                "trips": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.MyTripResponse"
+                    }
+                }
+            }
+        },
+        "response.MyTripResponse": {
+            "type": "object",
+            "properties": {
+                "createdTime": {
+                    "type": "string"
+                },
+                "endTime": {
+                    "type": "string"
+                },
+                "hidden": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "imageUrl": {
+                    "type": "string"
+                },
+                "memberLimit": {
+                    "type": "integer",
+                    "example": 15
+                },
+                "myRole": {
+                    "type": "string",
+                    "example": "leader"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "ownerId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "startTime": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "planning"
+                },
+                "timePhase": {
+                    "type": "string",
+                    "enum": [
+                        "upcoming",
+                        "ongoing",
+                        "past"
+                    ],
+                    "x-nullable": true
+                },
+                "totalDistance": {
+                    "type": "number"
+                },
+                "tripType": {
+                    "type": "string",
+                    "example": "bronze"
+                },
+                "updatedTime": {
+                    "type": "string"
+                },
+                "visibility": {
+                    "type": "boolean"
+                }
+            }
+        },
         "response.OptionResponse": {
             "type": "object",
             "properties": {
@@ -12560,6 +12818,15 @@ const docTemplate = `{
                     "type": "string",
                     "example": "planning"
                 },
+                "timePhase": {
+                    "type": "string",
+                    "enum": [
+                        "upcoming",
+                        "ongoing",
+                        "past"
+                    ],
+                    "x-nullable": true
+                },
                 "totalDistance": {
                     "type": "number"
                 },
@@ -12749,6 +13016,18 @@ const docTemplate = `{
                 }
             }
         },
+        "response.TripPreferencesResponse": {
+            "type": "object",
+            "properties": {
+                "hidden": {
+                    "type": "boolean"
+                },
+                "tripId": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        },
         "response.TripViewerResponse": {
             "type": "object",
             "properties": {
@@ -12771,6 +13050,9 @@ const docTemplate = `{
                 },
                 "endTime": {
                     "type": "string"
+                },
+                "hidden": {
+                    "type": "boolean"
                 },
                 "id": {
                     "type": "string",
@@ -12815,6 +13097,15 @@ const docTemplate = `{
                 "status": {
                     "type": "string",
                     "example": "planning"
+                },
+                "timePhase": {
+                    "type": "string",
+                    "enum": [
+                        "upcoming",
+                        "ongoing",
+                        "past"
+                    ],
+                    "x-nullable": true
                 },
                 "totalDistance": {
                     "type": "number"

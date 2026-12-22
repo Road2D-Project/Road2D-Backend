@@ -9,6 +9,7 @@ import (
 // is advisory here; the write endpoint checks again under the trip lock.
 type TripViewerResponse struct {
 	TripResponse
+	Hidden             *bool                  `json:"hidden,omitempty"`
 	Origin             *route.Endpoint        `json:"origin" extensions:"x-nullable"`
 	Destination        *route.Endpoint        `json:"destination" extensions:"x-nullable"`
 	ActiveMemberCount  int                    `json:"activeMemberCount"`

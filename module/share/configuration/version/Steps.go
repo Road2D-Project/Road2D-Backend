@@ -28,6 +28,7 @@ var Steps = []Step{
 	{Name: "V11_AddDestinationCreator", Run: V11_AddDestinationCreator},
 	{Name: "V19_PreparePostTypes", Run: V19_PreparePostTypes},
 	{Name: "V20_AddUserCover", Run: V20_AddUserCover},
+	{Name: "V21_AddTripMemberHidden", Run: V21_AddTripMemberHidden},
 }
 
 // Apply runs Steps in order. AutoMigrate follows, and it will not undo these repairs.

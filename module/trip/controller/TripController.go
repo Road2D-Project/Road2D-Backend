@@ -117,6 +117,7 @@ func (ctrl *TripController) registerTripRoutes(trips *gin.RouterGroup) {
 	trips.GET("", ctrl.HandleListTrips())
 	trips.GET("/public", ctrl.HandleListPublicTrips())
 	trips.GET("/:tripId", ctrl.HandleGetTrip())
+	trips.PATCH("/:tripId/preferences", ctrl.handleActiveTripRole(), ctrl.HandleUpdateTripPreferences())
 	trips.POST("/:tripId/fork", ctrl.handleActiveTripRole(), ctrl.HandleForkTrip())
 	trips.PATCH("/:tripId", ctrl.handleActiveTripRole(), ctrl.requireTripRole(enum.TripRoleLeader, enum.TripRoleAdmin), ctrl.HandleUpdateTrip())
 	trips.POST("/:tripId/image", ctrl.handleActiveTripRole(), ctrl.requireTripRole(enum.TripRoleLeader, enum.TripRoleAdmin), ctrl.HandleRequestTripImage())

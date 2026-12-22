@@ -15,11 +15,15 @@ import (
 	"gorm.io/gorm"
 )
 
-// ActiveTripByUser is a trip plus the caller's role on that trip.
-type ActiveTripByUser struct {
-	Trip model.Trip
-	Role enum.TripRole
+// TripListRow is the internal projection shared by server-selected list scopes.
+type TripListRow struct {
+	Trip   model.Trip    `gorm:"embedded"`
+	Role   enum.TripRole `gorm:"column:member_role"`
+	Hidden bool          `gorm:"column:member_hidden"`
 }
+
+// ActiveTripByUser retains the existing repository consumer contract.
+type ActiveTripByUser = TripListRow
 
 type TripRepository struct {
 	db        *gorm.DB
@@ -186,46 +190,17 @@ func (r *TripRepository) DeleteTrip(ctx context.Context, id uuid.UUID) error {
 }
 
 func (r *TripRepository) ListPublicTrips(ctx context.Context, limit int) ([]model.Trip, error) {
-	if limit <= 0 {
-		limit = 50
-	}
-	var trips []model.Trip
-	err := r.db.WithContext(ctx).
-		Where("visibility = ?", true).
-		Where("status = ?", enum.TripPlanning).
-		Where("(SELECT COUNT(*) FROM trip_members m WHERE m.trip_id = trips.id AND m.status = ?) < trips.member_limit", enum.MembershipActive).
-		Order("updated_at DESC").
-		Limit(limit).
-		Find(&trips).Error
+	rows, err := r.ListTrips(ctx, model.TripListQuery{Scope: model.PublicTripsScope, Limit: limit})
 	if err != nil {
 		return nil, err
+	}
+	trips := make([]model.Trip, 0, len(rows))
+	for _, row := range rows {
+		trips = append(trips, row.Trip)
 	}
 	return trips, nil
 }
 
 func (r *TripRepository) ListActiveTripByUser(ctx context.Context, userID uuid.UUID) ([]ActiveTripByUser, error) {
-	var members []model.TripMember
-	if err := r.db.WithContext(ctx).
-		Where("user_id = ? AND status = ?", userID, enum.MembershipActive).
-		Find(&members).Error; err != nil {
-		return nil, err
-	}
-	if len(members) == 0 {
-		return []ActiveTripByUser{}, nil
-	}
-	ids := make([]uuid.UUID, 0, len(members))
-	roleByTrip := make(map[uuid.UUID]enum.TripRole, len(members))
-	for _, m := range members {
-		ids = append(ids, m.TripID)
-		roleByTrip[m.TripID] = m.Role
-	}
-	var trips []model.Trip
-	if err := r.db.WithContext(ctx).Where("id IN ?", ids).Order("updated_at DESC").Find(&trips).Error; err != nil {
-		return nil, err
-	}
-	out := make([]ActiveTripByUser, 0, len(trips))
-	for _, trip := range trips {
-		out = append(out, ActiveTripByUser{Trip: trip, Role: roleByTrip[trip.ID]})
-	}
-	return out, nil
+	return r.ListTrips(ctx, model.TripListQuery{Scope: model.MyTripsScope, UserID: userID})
 }
