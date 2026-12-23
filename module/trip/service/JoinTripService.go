@@ -2,6 +2,7 @@ package service
 
 import (
 	authModel "Road-To-Destination-BE/module/authentication/model"
+	notificationModel "Road-To-Destination-BE/module/notification/model"
 	"Road-To-Destination-BE/module/share"
 	"Road-To-Destination-BE/module/trip/model"
 	"Road-To-Destination-BE/module/trip/model/response"
@@ -102,10 +103,14 @@ func (s *JoinTripService) join(ctx context.Context, user *authModel.AuthUser, tr
 				return err
 			}
 			result.JoinMessage = message
-			return members.UpdateMember(ctx, result)
+			if err := members.UpdateMember(ctx, result); err != nil {
+				return err
+			}
+			return members.NotifyMembership(ctx, user.ID, result, notificationModel.TripJoinRequested)
 		}
 		member.JoinMessage = message
 		member.InvitorName = nil
+		member.InvitorID = nil
 		member.Role = enum.TripRoleMember
 		member.Status = enum.MembershipPending
 		member.JoinedAt = nil
@@ -113,7 +118,7 @@ func (s *JoinTripService) join(ctx context.Context, user *authModel.AuthUser, tr
 			return err
 		}
 		result = member
-		return nil
+		return members.NotifyMembership(ctx, user.ID, result, notificationModel.TripJoinRequested)
 	})
 	if err != nil {
 		return nil, err

@@ -50,6 +50,7 @@ func ApplyAfterModels(db *gorm.DB) error {
 		{Name: "V17_AddMessageAttachments", Run: V17_AddMessageAttachments},
 		{Name: "V18_AddAssetProcessing", Run: V18_AddAssetProcessing},
 		{Name: "V19_AddPostPublishing", Run: V19_AddPostPublishing},
+		{Name: "V24_AddNotifications", Run: V24_AddNotifications},
 	})
 }
 

@@ -6,6 +6,7 @@ import (
 	conversationModel "Road-To-Destination-BE/module/conversation/model"
 	friendModel "Road-To-Destination-BE/module/friend/model"
 	groupModel "Road-To-Destination-BE/module/group/model"
+	notificationModel "Road-To-Destination-BE/module/notification/model"
 	pollModel "Road-To-Destination-BE/module/poll/model"
 	"Road-To-Destination-BE/module/share/configuration/version"
 	"Road-To-Destination-BE/module/share/outbox"
@@ -51,6 +52,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&conversationModel.Message{},
 		&conversationModel.MessageAttachment{},
 		&outbox.Event{},
+		&notificationModel.Notification{},
 		&postModel.Post{},
 		&ratingModel.PostRating{},
 		&commentModel.PostComment{},

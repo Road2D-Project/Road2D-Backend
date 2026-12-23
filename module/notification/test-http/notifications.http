@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:8080/v1
+@accessToken = REPLACE_WITH_ACCESS_TOKEN
+@notificationId = REPLACE_WITH_NOTIFICATION_UUID
+
+### Inbox (connect WS /v1/realtime/me with the same recipient token)
+GET {{baseUrl}}/notifications?limit=20
+Authorization: Bearer {{accessToken}}
+
+### Unread only
+GET {{baseUrl}}/notifications?limit=20&unreadOnly=true
+Authorization: Bearer {{accessToken}}
+
+### Badge
+GET {{baseUrl}}/notifications/unread-count
+Authorization: Bearer {{accessToken}}
+
+### Read one; repeating this request preserves readAt
+PATCH {{baseUrl}}/notifications/{{notificationId}}/read
+Authorization: Bearer {{accessToken}}
+
+### Read all currently committed unread notifications
+POST {{baseUrl}}/notifications/read-all
+Authorization: Bearer {{accessToken}}

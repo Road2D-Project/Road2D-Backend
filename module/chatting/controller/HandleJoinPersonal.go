@@ -4,7 +4,7 @@ import "github.com/gin-gonic/gin"
 
 // HandleJoinPersonal upgrades the authenticated user's own event channel.
 // @Summary Open the personal events WebSocket
-// @Description Shared channel for conversation badges and future notifications. The server derives its room from the authenticated user.
+// @Description Shared channel for conversation badges and notification.created/notification.readUpdated events. The server derives its room from the authenticated user. Fetch notifications via REST on every reconnect; events are not replayed.
 // @Tags Chatting
 // @Security BearerAuth
 // @Success 101 "WebSocket upgraded"

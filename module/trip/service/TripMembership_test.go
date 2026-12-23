@@ -1,6 +1,7 @@
 package service
 
 import (
+	notificationModel "Road-To-Destination-BE/module/notification/model"
 	"Road-To-Destination-BE/module/trip/model"
 	"Road-To-Destination-BE/module/trip/model/request"
 	"Road-To-Destination-BE/module/trip/repository"
@@ -13,16 +14,23 @@ import (
 )
 
 type stubMembership struct {
-	trip      *model.Trip
-	member    *model.TripMember
-	pending   []model.TripMember
-	added     *model.TripMember
-	updated   *model.TripMember
-	kicked    *model.TripMember
-	active    int
-	findErr   error
-	actorRole enum.TripRole
-	roleErr   error
+	notifications []string
+	notifyErr     error
+	trip          *model.Trip
+	member        *model.TripMember
+	pending       []model.TripMember
+	added         *model.TripMember
+	updated       *model.TripMember
+	kicked        *model.TripMember
+	active        int
+	findErr       error
+	actorRole     enum.TripRole
+	roleErr       error
+}
+
+func (s *stubMembership) NotifyMembership(_ context.Context, _ uuid.UUID, _ *model.TripMember, kind string) error {
+	s.notifications = append(s.notifications, kind)
+	return s.notifyErr
 }
 
 func (s *stubMembership) AssignBranch(context.Context, *model.TripMember, uuid.UUID) error {
@@ -111,6 +119,9 @@ func TestMemberInviteStaysPendingUntilApproval(t *testing.T) {
 	if got.Status != enum.MembershipPending || store.added.InvitorName == nil || *store.added.InvitorName != "ann" {
 		t.Fatalf("got %+v added %+v", got, store.added)
 	}
+	if store.updated.InvitorID == nil || *store.updated.InvitorID != invitor || len(store.notifications) != 1 || store.notifications[0] != notificationModel.TripInvitationSuggested {
+		t.Fatal("suggestion lost actor ID or notified as a direct invitation")
+	}
 }
 
 func TestLeaderInviteWaitsForTheInvitee(t *testing.T) {
@@ -121,6 +132,19 @@ func TestLeaderInviteWaitsForTheInvitee(t *testing.T) {
 	}
 	if got.Status != enum.MembershipInvited {
 		t.Fatalf("status = %s", got.Status)
+	}
+	if len(store.notifications) != 1 || store.notifications[0] != notificationModel.TripInvitationCreated {
+		t.Fatal("direct invitation did not notify invitee")
+	}
+}
+
+func TestAdmissionNotificationFailureAbortsResultAndRoleCache(t *testing.T) {
+	injected := errors.New("notification persistence unavailable")
+	store := &stubMembership{trip: &model.Trip{MemberLimit: 15}, member: &model.TripMember{UserID: uuid.New(), TripID: uuid.New(), Status: enum.MembershipPending}, notifyErr: injected}
+	cache := &stubRoleCache{}
+	result, err := NewTripJoinRequestService(store.transaction, store, cache).Accept(t.Context(), uuid.New(), store.member.UserID, store.member.TripID)
+	if !errors.Is(err, injected) || result != nil || cache.setRole != 0 {
+		t.Fatalf("notification failure result=%v err=%v cache=%v", result, err, cache.setRole)
 	}
 }
 
