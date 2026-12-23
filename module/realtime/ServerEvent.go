@@ -15,14 +15,18 @@ type ServerEvent struct {
 	Type            string
 	Payload         json.RawMessage
 	RecipientUserID uuid.UUID
+	// ApplyToModule lets a stateful module apply the event before broadcasting.
+	// It is server-only and never inferred from a client envelope.
+	ApplyToModule bool
 }
 
 type roomCommand struct {
-	frame     []byte
-	recipient uuid.UUID
-	evictUser uuid.UUID
-	ack       chan struct{}
-	filter    *SessionFilter
+	frame       []byte
+	recipient   uuid.UUID
+	evictUser   uuid.UUID
+	ack         chan struct{}
+	filter      *SessionFilter
+	moduleEvent *Envelope
 }
 
 // PublishToRoom enqueues a prepared event without creating a room. False means
@@ -48,7 +52,14 @@ func (h *Hub) PublishToRoom(ctx context.Context, roomID string, event ServerEven
 	if len(frame) > h.options.MaxEventBytes {
 		return false, ErrEventTooLarge
 	}
-	return room.enqueue(ctx, roomCommand{frame: frame, recipient: event.RecipientUserID})
+	queued := roomCommand{frame: frame, recipient: event.RecipientUserID}
+	if event.ApplyToModule {
+		if _, ok := room.modules[namespace].(ServerEventReceiver); !ok || event.RecipientUserID != uuid.Nil {
+			return false, ErrInvalidServerEvent
+		}
+		queued.moduleEvent = &Envelope{Type: event.Type, Payload: append(json.RawMessage(nil), event.Payload...)}
+	}
+	return room.enqueue(ctx, queued)
 }
 
 // EvictUser waits until the room has removed the user and closed its socket, or
@@ -129,6 +140,13 @@ func (r *Room) enqueue(ctx context.Context, command roomCommand) (bool, error) {
 }
 
 func (r *Room) handleCommand(command roomCommand) {
+	if command.moduleEvent != nil {
+		namespace, kind, _ := strings.Cut(command.moduleEvent.Type, ".")
+		if receiver, ok := r.modules[namespace].(ServerEventReceiver); ok {
+			receiver.OnServerEvent(r.session, kind, command.moduleEvent.Payload)
+		}
+		return
+	}
 	if command.ack != nil {
 		if client := r.byUser[command.evictUser]; client != nil && (command.filter == nil || command.filter.matches(client)) {
 			r.onLeave(client)

@@ -17,6 +17,7 @@ func (t *TrackingCoordinator) OnMessage(s realtime.Session, userID uuid.UUID, ms
 	switch message.TrackingMsgType(msgType) {
 	case "resync":
 		if t.tripInformation.Riders[userID] != nil {
+			t.refreshSOS()
 			t.sendSnapshot(s, userID)
 		}
 		return

@@ -7,6 +7,7 @@ import (
 	"Road-To-Destination-BE/module/tracking/engine"
 	"Road-To-Destination-BE/module/tracking/geo"
 	"Road-To-Destination-BE/module/tracking/model"
+	sosResponse "Road-To-Destination-BE/module/tracking/sos/model/response"
 	"Road-To-Destination-BE/utils/enum"
 
 	"github.com/google/uuid"
@@ -38,6 +39,10 @@ func (t *TrackingCoordinator) captureCheckpoint(now time.Time) model.TripCheckpo
 		TripID: t.tripInformation.TripId, Sequence: t.checkpointSequence,
 		Revision: t.revision, Status: t.tripInformation.Status, CapturedAt: now.UTC(),
 		Riders: make(map[uuid.UUID]model.RiderCheckpoint, len(t.progresses)),
+		SOS:    make(map[uuid.UUID]sosResponse.SOSResponse, len(t.sosStates)),
+	}
+	for user, state := range t.sosStates {
+		checkpoint.SOS[user] = cloneSOS(state)
 	}
 	for id, p := range t.progresses {
 		rider := model.RiderCheckpoint{
@@ -68,6 +73,12 @@ func (t *TrackingCoordinator) restoreCheckpoint(checkpoint model.TripCheckpoint)
 		return
 	}
 	t.revision, t.checkpointSequence = checkpoint.Revision, checkpoint.Sequence
+	t.sosStates = make(map[uuid.UUID]sosResponse.SOSResponse, len(checkpoint.SOS))
+	for user, state := range checkpoint.SOS {
+		if t.tripInformation.Riders[user] != nil {
+			t.sosStates[user] = cloneSOS(state)
+		}
+	}
 	t.tripInformation.Status = checkpoint.Status
 	for id, saved := range checkpoint.Riders {
 		member := t.tripInformation.Riders[id]
@@ -129,6 +140,9 @@ func (t *TrackingCoordinator) restoreRedirect(p *engine.TravelProgress, saved mo
 
 // Close runs on the room goroutine before the room is removed from the hub.
 func (t *TrackingCoordinator) Close() {
+	if t.cancelSOSRefresh != nil {
+		t.cancelSOSRefresh()
+	}
 	t.offerCheckpoint(time.Now(), true)
 	for _, p := range t.progresses {
 		p.StopSnap()
@@ -142,6 +156,7 @@ func (t *TrackingCoordinator) sendSnapshot(s realtime.Session, userID uuid.UUID)
 	snapshot := model.TripSnapshot{
 		TripID: t.tripInformation.TripId.String(), Revision: t.revision,
 		Status: t.tripInformation.Status, Riders: make(map[string]model.RiderState),
+		SOS: t.activeSOS(time.Now().UTC()),
 	}
 	for id, p := range t.progresses {
 		rider := model.RiderState{

@@ -1,6 +1,7 @@
 package model
 
 import (
+	sosResponse "Road-To-Destination-BE/module/tracking/sos/model/response"
 	"time"
 
 	"Road-To-Destination-BE/utils/enum"
@@ -11,10 +12,11 @@ import (
 // TripSnapshot is the current room state sent on join and tracking.resync.
 // Observation timestamps let clients distinguish recovered positions from new GPS fixes.
 type TripSnapshot struct {
-	TripID   string                `json:"tripId"`
-	Revision uint64                `json:"revision"`
-	Status   enum.TripStatus       `json:"status"`
-	Riders   map[string]RiderState `json:"riders"`
+	TripID   string                                `json:"tripId"`
+	Revision uint64                                `json:"revision"`
+	Status   enum.TripStatus                       `json:"status"`
+	Riders   map[string]RiderState                 `json:"riders"`
+	SOS      map[uuid.UUID]sosResponse.SOSResponse `json:"sos"`
 }
 
 // Position and redirect fields are omitted for another rider resting privately.

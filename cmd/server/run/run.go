@@ -4,6 +4,8 @@ import (
 	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/tracking"
 	trackingRepository "Road-To-Destination-BE/module/tracking/repository"
+	trackingSOS "Road-To-Destination-BE/module/tracking/sos"
+	sosService "Road-To-Destination-BE/module/tracking/sos/service"
 	trackingWorker "Road-To-Destination-BE/module/tracking/worker"
 	"context"
 	"errors"
@@ -125,6 +127,11 @@ func Run() error {
 	// One server owns a trip's coordinator. Distributed workers return results
 	// through this process's owner-specific stream.
 	hub := realtime.NewHub()
+	sosPolicy, err := sosService.PolicyFromEnv()
+	if err != nil {
+		return err
+	}
+	sosModule := trackingSOS.NewSOSModule(dbConfig.GetDatabase(), authMw, bucketLimiter, hub, sosPolicy)
 	ownerID := uuid.New()
 	checkpointRepository := trackingRepository.NewCheckpointRepository(dbConfig.GetDatabase())
 	checkpointWriter := trackingWorker.NewCheckpointWriter(checkpointRepository)
@@ -138,6 +145,7 @@ func Run() error {
 		Checkpoints: checkpointRepository, Writer: checkpointWriter,
 		Redirects: redirectPublisher, Results: redirectResults,
 		CheckpointInterval: time.Duration(checkpointInterval) * time.Second,
+		SOS:                sosModule,
 	}))
 	if err != nil {
 		return err
@@ -160,7 +168,7 @@ func Run() error {
 	}
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
 	outboxRecords := outbox.NewRepository(dbConfig.GetDatabase())
-	dispatcher := outbox.NewDispatcher(outboxRecords, chatting.NewDelivery(chatAccess, conversationReads))
+	dispatcher := outbox.NewDispatcher(outboxRecords, eventDelivery{chat: chatting.NewDelivery(chatAccess, conversationReads), sos: sosModule})
 	dispatchCtx, stopDispatch := context.WithCancel(context.Background())
 	dispatchDone := make(chan struct{})
 	go func() { defer close(dispatchDone); dispatcher.Run(dispatchCtx) }()
@@ -215,6 +223,7 @@ func Run() error {
 		return conversationRepository.NewMessageAssetRepository(tx, newMessageMedia)
 	}
 	routerRegistrars := []share.RouterRegistrar{
+		sosModule,
 		pollModule,
 		socialModule,
 		chattingCtrl,

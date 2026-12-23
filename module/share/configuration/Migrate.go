@@ -16,6 +16,7 @@ import (
 	ratingModel "Road-To-Destination-BE/module/social/rating/model"
 	reactionModel "Road-To-Destination-BE/module/social/reaction/model"
 	trackingModel "Road-To-Destination-BE/module/tracking/model"
+	sosModel "Road-To-Destination-BE/module/tracking/sos/model"
 	"Road-To-Destination-BE/module/trip/model"
 
 	"gorm.io/gorm"
@@ -44,6 +45,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&model.Travel{},
 		&trackingModel.CheckpointRecord{},
 		&trackingModel.RedirectResultRecord{},
+		&sosModel.SOS{},
 		&conversationModel.Conversation{},
 		&conversationModel.ConversationUserState{},
 		&conversationModel.Message{},

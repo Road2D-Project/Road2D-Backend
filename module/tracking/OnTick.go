@@ -9,6 +9,8 @@ import (
 )
 
 func (t *TrackingCoordinator) OnTick(s realtime.Session, now time.Time) {
+	t.drainSOSRefresh(s, now)
+	t.expireSOS(s, now)
 	t.drainRemoteRedirectResults()
 	t.applyRedirectResults(s, now)
 	t.advanceRedirectJobs(s, now)

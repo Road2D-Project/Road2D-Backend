@@ -1,6 +1,7 @@
 package model
 
 import (
+	sosResponse "Road-To-Destination-BE/module/tracking/sos/model/response"
 	"time"
 
 	"Road-To-Destination-BE/utils/enum"
@@ -11,12 +12,13 @@ import (
 // TripCheckpoint contains values owned by the room. It never contains channels,
 // cancellation functions, connections, or geometry objects with mutable cursors.
 type TripCheckpoint struct {
-	TripID     uuid.UUID                     `json:"tripId"`
-	Sequence   uint64                        `json:"sequence"`
-	Revision   uint64                        `json:"revision"`
-	Status     enum.TripStatus               `json:"status"`
-	CapturedAt time.Time                     `json:"capturedAt"`
-	Riders     map[uuid.UUID]RiderCheckpoint `json:"riders"`
+	TripID     uuid.UUID                             `json:"tripId"`
+	Sequence   uint64                                `json:"sequence"`
+	Revision   uint64                                `json:"revision"`
+	Status     enum.TripStatus                       `json:"status"`
+	CapturedAt time.Time                             `json:"capturedAt"`
+	Riders     map[uuid.UUID]RiderCheckpoint         `json:"riders"`
+	SOS        map[uuid.UUID]sosResponse.SOSResponse `json:"sos,omitempty"`
 }
 
 type RiderCheckpoint struct {
