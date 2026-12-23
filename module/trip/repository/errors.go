@@ -37,6 +37,7 @@ var (
 	ErrNoSuccessorToTransfer     = errors.New("no member to transfer leadership to")
 	ErrInternalServerError       = errors.New("internal server error")
 	ErrDestinationNotFound       = errors.New("destination not found")
+	ErrInvalidDestination        = errors.New("name and valid lat/lng are required")
 	ErrDestinationNotEditing     = errors.New("destination is not editing")
 	ErrDestinationInUse          = errors.New("destination is still used by a trip that is not planning")
 	ErrLocationNotFound          = errors.New("location not found")

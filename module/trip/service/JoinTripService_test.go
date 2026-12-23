@@ -14,13 +14,20 @@ import (
 
 // trỏ đúng path -> go test -run TestXxxxx -v -count=1
 type stubJoinMembers struct {
-	member    *model.TripMember
-	findErr   error
-	added     *model.TripMember
-	updated   *model.TripMember
-	addErr    error
-	updateErr error
-	active    int
+	notifications []string
+	notifyErr     error
+	member        *model.TripMember
+	findErr       error
+	added         *model.TripMember
+	updated       *model.TripMember
+	addErr        error
+	updateErr     error
+	active        int
+}
+
+func (s *stubJoinMembers) NotifyMembership(_ context.Context, _ uuid.UUID, _ *model.TripMember, kind string) error {
+	s.notifications = append(s.notifications, kind)
+	return s.notifyErr
 }
 
 func (s *stubJoinMembers) FindMemberById(context.Context, uuid.UUID, uuid.UUID) (*model.TripMember, error) {

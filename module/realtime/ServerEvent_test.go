@@ -40,6 +40,51 @@ func TestServerOperationsDoNotCreateOfflineRooms(t *testing.T) {
 	}
 }
 
+type applyingServerModule struct {
+	nopModule
+	kind    string
+	payload json.RawMessage
+	called  int
+}
+
+func (m *applyingServerModule) OnServerEvent(s Session, kind string, payload json.RawMessage) {
+	m.kind, m.payload, m.called = kind, payload, m.called+1
+	s.Broadcast("tracking.sos.changed", map[string]any{"applied": true})
+}
+
+func TestServerEventCanApplyModuleStateBeforeBroadcast(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		hub := testRuntimeHub(t, time.Minute, 0)
+		module := &applyingServerModule{}
+		if err := hub.Mount("tracking", func(string) (Module, error) { return module, nil }); err != nil {
+			t.Fatal(err)
+		}
+		room, err := hub.getOrCreate("trip")
+		if err != nil {
+			t.Fatal(err)
+		}
+		client := joinRuntimeClient(t, room, uuid.New())
+		drainRuntimeFrames(client)
+		payload := json.RawMessage(`{"version":1}`)
+		accepted, err := hub.PublishToRoom(t.Context(), room.id, ServerEvent{Type: "tracking.sos.changed", Payload: payload, ApplyToModule: true})
+		if !accepted || err != nil {
+			t.Fatalf("module event: %v %v", accepted, err)
+		}
+		payload[len(payload)-2] = '9'
+		synctest.Wait()
+		if module.kind != "sos.changed" || string(module.payload) != `{"version":1}` || module.called != 1 {
+			t.Fatalf("wrong module handoff: %+v", module)
+		}
+		got := readRuntimeFrame(t, client)
+		if string(got.Payload) != `{"applied":true}` || len(client.send) != 0 {
+			t.Fatalf("unapplied frame escaped: %s", got.Payload)
+		}
+		if _, err := hub.PublishToRoom(t.Context(), room.id, ServerEvent{Type: "tracking.sos.changed", ApplyToModule: true, RecipientUserID: uuid.New()}); !errors.Is(err, ErrInvalidServerEvent) {
+			t.Fatalf("private module event accepted: %v", err)
+		}
+	})
+}
+
 func TestServerEventsPreserveOrderAndRecipientScope(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		hub := testRuntimeHub(t, time.Minute, 0)

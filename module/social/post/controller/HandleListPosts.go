@@ -16,6 +16,7 @@ import (
 // @Tags social-post
 // @Produce json
 // @Security BearerAuth
+// @Param q query string false "Phrase in readable attached-trip name or visible main-route endpoints; case/accent/whitespace insensitive, max 256 normalized characters; not post body or author"
 // @Param cursor query string false "Opaque, viewer- and query-scoped cursor"
 // @Param limit query int false "Page size (1-50)" default(20)
 // @Param authorId query string false "Author UUID" format(uuid)
@@ -53,6 +54,10 @@ func (ctrl *PostController) HandleListPosts() gin.HandlerFunc {
 		if !ok {
 			return
 		}
+		keyword, ok := httpx.ParseSearchQuery(c)
+		if !ok {
+			return
+		}
 		archived := false
 		if values, exists := c.Request.URL.Query()["archived"]; exists {
 			if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
@@ -74,7 +79,7 @@ func (ctrl *PostController) HandleListPosts() gin.HandlerFunc {
 			}
 			recruitmentType = &value
 		}
-		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{Archived: archived, RecruitmentType: recruitmentType, AuthorID: author, TripID: trip, LocationID: location, Type: postType}, page)
+		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{Search: keyword, Archived: archived, RecruitmentType: recruitmentType, AuthorID: author, TripID: trip, LocationID: location, Type: postType}, page)
 		if err != nil {
 			httpx.RespondWithError(c, err)
 			return

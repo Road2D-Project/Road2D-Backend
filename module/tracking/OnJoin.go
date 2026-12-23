@@ -20,6 +20,7 @@ func (t *TrackingCoordinator) OnJoin(s realtime.Session, userID uuid.UUID) {
 	if t.redirectResults == nil && t.recovery.Results != nil {
 		t.redirectResults, t.unsubscribe = t.recovery.Results.Subscribe(t.tripInformation.TripId)
 	}
+	t.refreshSOS()
 	if prg, hasProgress := t.progresses[userID]; hasProgress {
 		prg.ConnectionStatus = enum.RECONNECTING
 		s.Broadcast("tracking.connection", map[string]any{

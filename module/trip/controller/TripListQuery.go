@@ -8,7 +8,7 @@ import (
 
 func bindTripListQuery(c *gin.Context, target any, allowHidden bool) bool {
 	for name, values := range c.Request.URL.Query() {
-		allowed := name == "sortBy" || name == "sortOrder" || (allowHidden && name == "hidden")
+		allowed := name == "sortBy" || name == "sortOrder" || (allowHidden && name == "hidden") || (!allowHidden && name == "q")
 		if !allowed {
 			jsonError(c, http.StatusBadRequest, "unsupported trip list query parameter: "+name)
 			return false

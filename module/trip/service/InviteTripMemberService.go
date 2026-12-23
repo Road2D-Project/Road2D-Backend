@@ -1,6 +1,7 @@
 package service
 
 import (
+	notificationModel "Road-To-Destination-BE/module/notification/model"
 	"Road-To-Destination-BE/module/trip/model"
 	"Road-To-Destination-BE/module/trip/model/response"
 	"Road-To-Destination-BE/module/trip/repository"
@@ -61,10 +62,14 @@ func (s *InviteTripMemberService) Invite(ctx context.Context, invitedUserID, tri
 		}
 		if member == nil {
 			result, err = members.AddMember(ctx, invitedUserID, tripID, enum.TripRoleMember, status, "", &invitorName)
-			return err
+			if err != nil {
+				return err
+			}
+			member = result
 		}
 		member.JoinMessage = ""
 		member.InvitorName = &invitorName
+		member.InvitorID = &invitorID
 		member.Role = enum.TripRoleMember
 		member.Status = status
 		member.JoinedAt = nil
@@ -72,7 +77,11 @@ func (s *InviteTripMemberService) Invite(ctx context.Context, invitedUserID, tri
 			return err
 		}
 		result = member
-		return nil
+		kind := notificationModel.TripInvitationSuggested
+		if status.IsInvited() {
+			kind = notificationModel.TripInvitationCreated
+		}
+		return members.NotifyMembership(ctx, invitorID, result, kind)
 	})
 	if err != nil {
 		return nil, err

@@ -3,6 +3,7 @@ package response
 import (
 	"Road-To-Destination-BE/module/objectStorage"
 	"Road-To-Destination-BE/module/trip/model"
+	"Road-To-Destination-BE/module/trip/route"
 	"Road-To-Destination-BE/utils/enum"
 	"context"
 	"time"
@@ -23,13 +24,15 @@ type TripResponse struct {
 	Visibility    bool            `json:"visibility"`
 	StartTime     *time.Time      `json:"startTime,omitempty"`
 	EndTime       *time.Time      `json:"endTime,omitempty"`
-	TotalDistance float64         `json:"totalDistance"`
+	TotalDistance float64         `json:"totalDistance"` // Meters along computed hops of the current main branch.
 	Note          string          `json:"note"`
 	ImageURL      *string         `json:"imageUrl,omitempty"`
 	ImagePath     *string         `json:"-" swaggerignore:"true"`
 	MyRole        *enum.TripRole  `json:"myRole,omitempty" swaggertype:"string" example:"leader"`
 	CreatedTime   time.Time       `json:"createdTime"`
 	UpdatedTime   time.Time       `json:"updatedTime"`
+	Origin        *route.Endpoint `json:"origin,omitempty"`
+	Destination   *route.Endpoint `json:"destination,omitempty"`
 }
 
 type TripListResponse struct {

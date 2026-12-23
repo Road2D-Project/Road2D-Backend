@@ -21,6 +21,7 @@ var _ = response.TripListResponse{}
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth
+// @Param q query string false "Vietnamese phrase in trip name or main-route origin/destination; case/accent/whitespace insensitive, max 256 normalized characters. Empty means normal listing. Filtered before limit; middle stops are excluded."
 // @Param sortBy query string false "Time field; missing dates sort last" Enums(startTime,endTime,createdTime,updatedTime) default(updatedTime)
 // @Param sortOrder query string false "Time order" Enums(asc,desc) default(desc)
 // @Failure 400,500 {object} share.ErrorResponse

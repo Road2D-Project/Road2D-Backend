@@ -4,6 +4,8 @@ import (
 	"Road-To-Destination-BE/module/realtime"
 	"Road-To-Destination-BE/module/tracking/engine"
 	"Road-To-Destination-BE/module/tracking/model"
+	sosModel "Road-To-Destination-BE/module/tracking/sos/model"
+	sosResponse "Road-To-Destination-BE/module/tracking/sos/model/response"
 	"context"
 	"log"
 	"time"
@@ -26,6 +28,9 @@ type TrackingCoordinator struct {
 	checkpointSequence uint64
 	checkpointDirty    bool
 	lastCheckpointAt   time.Time
+	sosStates          map[uuid.UUID]sosResponse.SOSResponse
+	sosRefresh         <-chan sosRefreshResult
+	cancelSOSRefresh   context.CancelFunc
 }
 
 type CheckpointLoader interface {
@@ -50,6 +55,7 @@ type RecoveryDependencies struct {
 	Redirects          RedirectSubmitter
 	Results            RedirectResultSource
 	CheckpointInterval time.Duration
+	SOS                SOSStateLoader
 }
 
 // NewTrackingModule builds one coordinator per room. router computes the
@@ -90,6 +96,23 @@ func newTrackingFactory(db *gorm.DB, router RedirectRouter, recovery RecoveryDep
 				coordinator.restoreCheckpoint(*checkpoint)
 			}
 		}
+		if recovery.SOS != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			states, err := recovery.SOS.LoadStates(ctx, information.TripId)
+			cancel()
+			if err != nil {
+				return nil, err
+			}
+			// Database state supersedes even a newer-looking stale checkpoint.
+			coordinator.sosStates = make(map[uuid.UUID]sosResponse.SOSResponse, len(states))
+			for _, state := range states {
+				coordinator.sosStates[state.UserID] = sosResponse.FromSOS(state, time.Now().UTC())
+			}
+		}
 		return coordinator, nil
 	}
+}
+
+type SOSStateLoader interface {
+	LoadStates(context.Context, uuid.UUID) ([]sosModel.SOS, error)
 }

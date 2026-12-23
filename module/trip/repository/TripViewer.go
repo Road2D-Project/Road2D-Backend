@@ -43,7 +43,7 @@ func (r *TripRepository) FindTripForViewer(ctx context.Context, tripID, userID u
 			return err
 		}
 		row.Origin, row.Destination = endpoints[tripID].Origin, endpoints[tripID].Destination
-		return nil
+		return loadTripDistance(ctx, tx, &row.Trip)
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err

@@ -114,7 +114,7 @@ func (r *TripMemberRepository) updateMember(ctx context.Context, member *model.T
 		return ErrInternalServerError
 	}
 	result := r.db.WithContext(ctx).Model(member).
-		Select("JoinMessage", "Role", "Status", "JoinedAt", "Nickname", "InvitorName").
+		Select("JoinMessage", "Role", "Status", "JoinedAt", "Nickname", "InvitorName", "InvitorID").
 		Updates(member)
 	if result.Error != nil {
 		return result.Error

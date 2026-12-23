@@ -25,6 +25,7 @@ func (r *FeedRepository) List(ctx context.Context, in model.FeedQuery, key *comm
 	err := persistence.Transaction(ctx, r.db, true, func(tx *gorm.DB) error {
 		query := persistence.ListedPosts(tx.Model(&postModel.Post{}), in.ViewerID)
 		query = persistence.FilterPostType(query, in.Type)
+		query = persistence.FilterTripSearch(query, tx, in.ViewerID, in.Search)
 		if in.Mode == enum.FeedModeHome {
 			query = query.Where("posts.author_id = ? OR posts.author_id IN (SELECT following_id FROM user_follows WHERE follower_id = ?)", in.ViewerID, in.ViewerID)
 		} else {

@@ -29,6 +29,8 @@ var Steps = []Step{
 	{Name: "V19_PreparePostTypes", Run: V19_PreparePostTypes},
 	{Name: "V20_AddUserCover", Run: V20_AddUserCover},
 	{Name: "V21_AddTripMemberHidden", Run: V21_AddTripMemberHidden},
+	{Name: "V22_RequireSearchExtensions", Run: V22_RequireSearchExtensions},
+	{Name: "V23_AddRouteSearch", Run: V23_AddRouteSearch},
 }
 
 // Apply runs Steps in order. AutoMigrate follows, and it will not undo these repairs.
@@ -48,6 +50,7 @@ func ApplyAfterModels(db *gorm.DB) error {
 		{Name: "V17_AddMessageAttachments", Run: V17_AddMessageAttachments},
 		{Name: "V18_AddAssetProcessing", Run: V18_AddAssetProcessing},
 		{Name: "V19_AddPostPublishing", Run: V19_AddPostPublishing},
+		{Name: "V24_AddNotifications", Run: V24_AddNotifications},
 	})
 }
 

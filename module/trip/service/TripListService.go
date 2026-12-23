@@ -37,7 +37,7 @@ func (s *TripListService) ListMine(ctx context.Context, actor uuid.UUID, in requ
 }
 
 func (s *TripListService) ListPublic(ctx context.Context, in request.ListPublicTripsRequest) (*response.TripListResponse, error) {
-	query, err := (model.TripListQuery{Scope: model.PublicTripsScope, SortBy: in.SortBy, SortOrder: in.SortOrder}).Normalize()
+	query, err := (model.TripListQuery{Scope: model.PublicTripsScope, Search: in.Q, SortBy: in.SortBy, SortOrder: in.SortOrder}).Normalize()
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,9 @@ func (s *TripListService) ListPublic(ctx context.Context, in request.ListPublicT
 	items := make([]response.TripResponse, 0, len(rows))
 	now := time.Now().UTC()
 	for i := range rows {
-		items = append(items, response.FromTripAt(&rows[i].Trip, nil, now))
+		item := response.FromTripAt(&rows[i].Trip, nil, now)
+		item.Origin, item.Destination = rows[i].Origin, rows[i].Destination
+		items = append(items, item)
 	}
 	return &response.TripListResponse{Trips: items}, nil
 }

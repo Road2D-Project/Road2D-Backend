@@ -32,16 +32,9 @@ func LoadEndpoints(ctx context.Context, db *gorm.DB, ids []uuid.UUID) (map[uuid.
 		Lat, Lng            float64
 		FirstRank, LastRank int
 	}
-	err := db.WithContext(ctx).Raw(`WITH main AS (
- SELECT DISTINCT ON (trip_id) id,trip_id FROM trip_branches
- WHERE trip_id IN ? AND NOT is_draft AND split_from_destination_id IS NULL AND merge_to_destination_id IS NULL
- ORDER BY trip_id,created_at,id
- ), ranked AS (
- SELECT main.trip_id,d.id AS destination_id,d.location_id,d.name,d.lat,d.lng,
- ROW_NUMBER() OVER (PARTITION BY main.id ORDER BY bd.order_in_branch,bd.id) AS first_rank,
- ROW_NUMBER() OVER (PARTITION BY main.id ORDER BY bd.order_in_branch DESC,bd.id DESC) AS last_rank
- FROM main JOIN branch_destinations bd ON bd.trip_branch_id=main.id JOIN destinations d ON d.id=bd.destination_id
- ) SELECT * FROM ranked WHERE first_rank=1 OR last_rank=1`, ids).Scan(&rows).Error
+	bound := db.WithContext(ctx)
+	err := bound.Table("(?) AS ranked", rankedEndpoints(bound, ids)).
+		Where("first_rank = 1 OR last_rank = 1").Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -57,4 +50,22 @@ func LoadEndpoints(ctx context.Context, db *gorm.DB, ids []uuid.UUID) (map[uuid.
 		result[row.TripID] = pair
 	}
 	return result, nil
+}
+
+// rankedEndpoints is shared by display and search; middle stops, drafts, and
+// subbranches can never become searchable endpoints through a different query.
+func rankedEndpoints(db *gorm.DB, ids []uuid.UUID) *gorm.DB {
+	main := db.Session(&gorm.Session{NewDB: true}).Table("trip_branches").
+		Select("DISTINCT ON (trip_id) id, trip_id").
+		Where("NOT is_draft AND split_from_destination_id IS NULL AND merge_to_destination_id IS NULL").
+		Order("trip_id, created_at, id")
+	if len(ids) > 0 {
+		main = main.Where("trip_id IN ?", ids)
+	}
+	return db.Session(&gorm.Session{NewDB: true}).Table("(?) AS main", main).
+		Select(`main.trip_id, d.id AS destination_id, d.location_id, d.name, d.lat, d.lng,
+ ROW_NUMBER() OVER (PARTITION BY main.id ORDER BY bd.order_in_branch, bd.id) AS first_rank,
+ ROW_NUMBER() OVER (PARTITION BY main.id ORDER BY bd.order_in_branch DESC, bd.id DESC) AS last_rank`).
+		Joins("JOIN branch_destinations bd ON bd.trip_branch_id = main.id").
+		Joins("JOIN destinations d ON d.id = bd.destination_id")
 }

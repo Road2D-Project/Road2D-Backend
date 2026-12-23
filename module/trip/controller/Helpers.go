@@ -215,6 +215,7 @@ func mapTripError(c *gin.Context, err error) {
 		errors.Is(err, repository.ErrCannotChangeLeaderRole):
 		jsonError(c, http.StatusForbidden, err.Error())
 	case errors.Is(err, repository.ErrNoTripUpdate),
+		errors.Is(err, repository.ErrInvalidDestination),
 		errors.Is(err, repository.ErrNoTripMemberUpdate),
 		errors.Is(err, repository.ErrNoBranchStopUpdate),
 		errors.Is(err, repository.ErrNoBranchUpdate),

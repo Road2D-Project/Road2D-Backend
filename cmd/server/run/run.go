@@ -4,6 +4,8 @@ import (
 	"Road-To-Destination-BE/module/authentication/userview"
 	"Road-To-Destination-BE/module/tracking"
 	trackingRepository "Road-To-Destination-BE/module/tracking/repository"
+	trackingSOS "Road-To-Destination-BE/module/tracking/sos"
+	sosService "Road-To-Destination-BE/module/tracking/sos/service"
 	trackingWorker "Road-To-Destination-BE/module/tracking/worker"
 	"context"
 	"errors"
@@ -37,6 +39,10 @@ import (
 	groupController "Road-To-Destination-BE/module/group/controller"
 	mapsClient "Road-To-Destination-BE/module/maps/client"
 	mapsController "Road-To-Destination-BE/module/maps/controller"
+	"Road-To-Destination-BE/module/notification"
+	notificationController "Road-To-Destination-BE/module/notification/controller"
+	notificationRepository "Road-To-Destination-BE/module/notification/repository"
+	notificationService "Road-To-Destination-BE/module/notification/service"
 	"Road-To-Destination-BE/module/objectStorage"
 	"Road-To-Destination-BE/module/poll"
 	"Road-To-Destination-BE/module/realtime"
@@ -125,6 +131,11 @@ func Run() error {
 	// One server owns a trip's coordinator. Distributed workers return results
 	// through this process's owner-specific stream.
 	hub := realtime.NewHub()
+	sosPolicy, err := sosService.PolicyFromEnv()
+	if err != nil {
+		return err
+	}
+	sosModule := trackingSOS.NewSOSModule(dbConfig.GetDatabase(), authMw, bucketLimiter, hub, sosPolicy)
 	ownerID := uuid.New()
 	checkpointRepository := trackingRepository.NewCheckpointRepository(dbConfig.GetDatabase())
 	checkpointWriter := trackingWorker.NewCheckpointWriter(checkpointRepository)
@@ -138,6 +149,7 @@ func Run() error {
 		Checkpoints: checkpointRepository, Writer: checkpointWriter,
 		Redirects: redirectPublisher, Results: redirectResults,
 		CheckpointInterval: time.Duration(checkpointInterval) * time.Second,
+		SOS:                sosModule,
 	}))
 	if err != nil {
 		return err
@@ -159,8 +171,11 @@ func Run() error {
 		return err
 	}
 	workerCtx, stopWorkers := context.WithCancel(context.Background())
+	mediaStorage := objectStorage.NewClient()
+	userAvatars := userview.NewAvatarResolver(authenRepo.NewUserRepository(dbConfig.GetDatabase()), mediaStorage)
+	notificationInbox := notificationService.NewNotificationService(notificationRepository.NewNotificationRepository(dbConfig.GetDatabase()), userAvatars)
 	outboxRecords := outbox.NewRepository(dbConfig.GetDatabase())
-	dispatcher := outbox.NewDispatcher(outboxRecords, chatting.NewDelivery(chatAccess, conversationReads))
+	dispatcher := outbox.NewDispatcher(outboxRecords, eventDelivery{chat: chatting.NewDelivery(chatAccess, conversationReads), sos: sosModule, notifications: notification.NewDelivery(chatRooms.Personal, notificationInbox)})
 	dispatchCtx, stopDispatch := context.WithCancel(context.Background())
 	dispatchDone := make(chan struct{})
 	go func() { defer close(dispatchDone); dispatcher.Run(dispatchCtx) }()
@@ -189,8 +204,6 @@ func Run() error {
 			log.Printf("flush tracking checkpoints: %v", err)
 		}
 	}()
-	mediaStorage := objectStorage.NewClient()
-	userAvatars := userview.NewAvatarResolver(authenRepo.NewUserRepository(dbConfig.GetDatabase()), mediaStorage)
 	assetCleanup := assetWorker.NewCleanupWorker(assetRepository.NewAssetRepository(dbConfig.GetDatabase()), mediaStorage)
 	// All durable workers run by default; there is no outbox mode switch.
 	assetCleanupDone := make(chan struct{})
@@ -215,6 +228,8 @@ func Run() error {
 		return conversationRepository.NewMessageAssetRepository(tx, newMessageMedia)
 	}
 	routerRegistrars := []share.RouterRegistrar{
+		notificationController.NewNotificationController(notificationInbox, authMw, bucketLimiter),
+		sosModule,
 		pollModule,
 		socialModule,
 		chattingCtrl,

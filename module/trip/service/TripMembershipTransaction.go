@@ -16,6 +16,7 @@ type TripMembershipStore interface {
 	CountActiveMembers(context.Context, uuid.UUID) (int, error)
 	UpdateMember(context.Context, *model.TripMember) error
 	AddMember(context.Context, uuid.UUID, uuid.UUID, enum.TripRole, enum.MembershipStatus, string, *string) (*model.TripMember, error)
+	NotifyMembership(context.Context, uuid.UUID, *model.TripMember, string) error
 }
 
 // TripMembershipTransaction locks the trip before loading any admission state.

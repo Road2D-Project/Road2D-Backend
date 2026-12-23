@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	postModel "Road-To-Destination-BE/module/social/post/model"
+	"Road-To-Destination-BE/module/trip/route"
 	"Road-To-Destination-BE/utils/enum"
 
 	"github.com/google/uuid"
@@ -42,6 +43,22 @@ func FilterPostType(query *gorm.DB, postType *enum.PostType) *gorm.DB {
 		return query
 	}
 	return query.Where("posts.type = ?", *postType)
+}
+
+// FilterTripSearch applies the same three-field phrase search as discovery,
+// inside the existing post visibility query and before cursor/limit. Unreadable
+// trip attachments and endpoints hidden on a trip post cannot cause a hit.
+func FilterTripSearch(query, db *gorm.DB, viewer uuid.UUID, keyword string) *gorm.DB {
+	if keyword == "" {
+		return query
+	}
+	matches := db.Session(&gorm.Session{NewDB: true}).Table("trips AS search_trip").Select("search_trip.id").
+		Where(`(search_trip.visibility OR EXISTS (SELECT 1 FROM trip_members search_member
+ WHERE search_member.trip_id = search_trip.id AND search_member.user_id = ? AND search_member.status = 'active'))`, viewer).
+		Where(`(search_trip.id IN (?) OR ((posts.type <> ? OR posts.trip_display_fields @> ?::jsonb)
+ AND search_trip.id IN (?)))`, route.MatchingTripNames(db, keyword), enum.PostTypeTrip,
+			`["routeEndpoints"]`, route.MatchingTripEndpoints(db, keyword))
+	return query.Where("posts.has_trip_attachment AND posts.trip_id IN (?)", matches)
 }
 
 func LockPost(db *gorm.DB, id uuid.UUID) (*postModel.Post, error) {

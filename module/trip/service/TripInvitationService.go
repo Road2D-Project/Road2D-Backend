@@ -1,6 +1,7 @@
 package service
 
 import (
+	notificationModel "Road-To-Destination-BE/module/notification/model"
 	"Road-To-Destination-BE/module/trip/model"
 	"Road-To-Destination-BE/module/trip/model/response"
 	"Road-To-Destination-BE/module/trip/repository"
@@ -86,7 +87,11 @@ func (s *TripInvitationService) respond(ctx context.Context, userID, tripID uuid
 			return err
 		}
 		result = member
-		return nil
+		kind := notificationModel.TripInvitationDeclined
+		if status.IsActive() {
+			kind = notificationModel.TripInvitationAccepted
+		}
+		return members.NotifyMembership(ctx, userID, result, kind)
 	})
 	if err != nil {
 		return nil, err

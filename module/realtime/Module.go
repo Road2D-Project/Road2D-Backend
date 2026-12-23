@@ -36,3 +36,10 @@ type Module interface {
 // its own goroutines. A slow factory does not hold the hub lock, but it still
 // delays the first join of that room.
 type ModuleFactory func(roomID string) (Module, error)
+
+// ServerEventReceiver receives trusted server events on the room goroutine.
+// Client frames always go through OnMessage and cannot enter this callback.
+// Like other module callbacks, this must not perform blocking I/O.
+type ServerEventReceiver interface {
+	OnServerEvent(s Session, msgType string, payload json.RawMessage)
+}

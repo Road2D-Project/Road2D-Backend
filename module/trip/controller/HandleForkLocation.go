@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 var _ = response.CreateDestinationResponse{}
@@ -14,7 +15,7 @@ var _ = response.CreateDestinationResponse{}
 // The new pin keeps that location's coordinates, so later updates cannot move it.
 //
 // @Summary      Fork location
-// @Description  Creates an editing destination from a verified location. lat/lng and the location link are copied from the location. Optional name overrides the location name.
+// @Description  Creates an editing destination from a verified location. lat/lng and the location link are copied from the location. Optional name overrides the location name. With tripId, atomically adds the pin to that planning trip's draft; requires active membership. Without tripId, preserves standalone fork behavior.
 // @Tags         planning
 // @Accept       json
 // @Produce      json
@@ -46,6 +47,9 @@ func (ctrl *TripController) HandleForkLocation() gin.HandlerFunc {
 		if err != nil {
 			mapTripError(c, err)
 			return
+		}
+		if req.TripID != nil {
+			destinationCacheKeys(c, []uuid.UUID{*req.TripID})
 		}
 		c.JSON(http.StatusCreated, created)
 	}

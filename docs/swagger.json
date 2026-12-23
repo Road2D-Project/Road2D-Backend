@@ -314,6 +314,7 @@
                     },
                     {
                         "type": "integer",
+                        "format": "int64",
                         "description": "Exact file size in bytes",
                         "name": "sizeBytes",
                         "in": "query",
@@ -459,6 +460,7 @@
                     },
                     {
                         "type": "integer",
+                        "format": "int64",
                         "description": "Exact file size in bytes",
                         "name": "sizeBytes",
                         "in": "query",
@@ -2147,6 +2149,12 @@
                 ],
                 "summary": "Read the chronological home or explore feed",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Phrase in readable attached-trip name or visible main-route endpoints; case/accent/whitespace insensitive, max 256 normalized characters; not post body or author",
+                        "name": "q",
+                        "in": "query"
+                    },
                     {
                         "type": "string",
                         "description": "Opaque, viewer- and query-scoped cursor",
@@ -4059,6 +4067,273 @@
                 }
             }
         },
+        "/notifications": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "List my notifications",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size (1-100), default 20",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor from the preceding page",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only unread notifications",
+                        "name": "unreadOnly",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.ListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/read-all": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Mark all my notifications as read",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/model.ReadUpdate"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/unread-count": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Count my unread notifications",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.UnreadCountResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/notifications/{notificationId}/read": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Mark a notification as read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Notification UUID",
+                        "name": "notificationId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/model.ReadUpdate"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/planning/destination": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates an editing pin from name and lat/lng without a catalog location, and adds it to the planning trip's draft atomically. Requires active membership.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "planning"
+                ],
+                "summary": "Create custom destination",
+                "parameters": [
+                    {
+                        "description": "Trip and custom map pin",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.CreateDestinationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/response.CreateDestinationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/planning/destination/{destinationId}": {
             "get": {
                 "security": [
@@ -4335,7 +4610,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates an editing destination from a verified location. lat/lng and the location link are copied from the location. Optional name overrides the location name.",
+                "description": "Creates an editing destination from a verified location. lat/lng and the location link are copied from the location. Optional name overrides the location name. With tripId, atomically adds the pin to that planning trip's draft; requires active membership. Without tripId, preserves standalone fork behavior.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5012,6 +5287,12 @@
                 ],
                 "summary": "List currently visible posts",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Phrase in readable attached-trip name or visible main-route endpoints; case/accent/whitespace insensitive, max 256 normalized characters; not post body or author",
+                        "name": "q",
+                        "in": "query"
+                    },
                     {
                         "type": "string",
                         "description": "Opaque, viewer- and query-scoped cursor",
@@ -6496,7 +6777,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Shared channel for conversation badges and future notifications. The server derives its room from the authenticated user.",
+                "description": "Shared channel for conversation badges and notification.created/notification.readUpdated events. The server derives its room from the authenticated user. Fetch notifications via REST on every reconnect; events are not replayed.",
                 "tags": [
                     "Chatting"
                 ],
@@ -6808,6 +7089,12 @@
                 ],
                 "summary": "List public trips",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Vietnamese phrase in trip name or main-route origin/destination; case/accent/whitespace insensitive, max 256 normalized characters. Empty means normal listing. Filtered before limit; middle stops are excluded.",
+                        "name": "q",
+                        "in": "query"
+                    },
                     {
                         "enum": [
                             "startTime",
@@ -7848,6 +8135,7 @@
                     },
                     {
                         "type": "integer",
+                        "format": "int64",
                         "description": "Exact file size in bytes",
                         "name": "sizeBytes",
                         "in": "query",
@@ -8776,6 +9064,272 @@
                 }
             }
         },
+        "/trips/{tripId}/sos": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tracking-sos"
+                ],
+                "summary": "List trip SOS history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Trip UUID",
+                        "name": "tripId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "active",
+                            "expired",
+                            "resolved",
+                            "replaced"
+                        ],
+                        "type": "string",
+                        "description": "Status filter",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (1-100, default 50)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset (0-10000)",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.SOSListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Active members of active/stay trips can create their own SOS. Omitted/null durationSeconds uses the type's default. A new operation replaces the user's previous open SOS. Reusing clientMessageId with the same normalized request returns the existing record without extending its lifetime.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tracking-sos"
+                ],
+                "summary": "Create SOS",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Trip UUID",
+                        "name": "tripId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "SOS operation",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.CreateSOSRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Idempotent replay",
+                        "schema": {
+                            "$ref": "#/definitions/response.SOSResponse"
+                        }
+                    },
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/response.SOSResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/{tripId}/sos/{sosId}": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Requires ownership and active membership. Extend adds durationSeconds to the existing endAt (default by type when omitted/null) and cannot exceed the maximum remaining lifetime. expectedVersion prevents duplicate extensions. Resolve retains history and is idempotent once resolved.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tracking-sos"
+                ],
+                "summary": "Resolve or extend SOS",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Trip UUID",
+                        "name": "tripId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "SOS UUID",
+                        "name": "sosId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Action and expectedVersion",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.UpdateSOSRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.SOSResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/share.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/trips/{tripId}/travels": {
             "get": {
                 "security": [
@@ -9422,6 +9976,9 @@
                 "createdTime": {
                     "type": "string"
                 },
+                "destination": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
                 "endTime": {
                     "type": "string"
                 },
@@ -9446,6 +10003,9 @@
                 "note": {
                     "type": "string"
                 },
+                "origin": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
                 "ownerId": {
                     "type": "string",
                     "format": "uuid"
@@ -9467,6 +10027,7 @@
                     "x-nullable": true
                 },
                 "totalDistance": {
+                    "description": "Meters along computed hops of the current main branch.",
                     "type": "number"
                 },
                 "tripType": {
@@ -9794,6 +10355,20 @@
                 }
             }
         },
+        "model.ReadUpdate": {
+            "type": "object",
+            "properties": {
+                "all": {
+                    "type": "boolean"
+                },
+                "notificationId": {
+                    "type": "string"
+                },
+                "readAt": {
+                    "type": "string"
+                }
+            }
+        },
         "model.Result": {
             "type": "object",
             "properties": {
@@ -10085,6 +10660,41 @@
                 }
             }
         },
+        "request.CreateDestinationRequest": {
+            "type": "object",
+            "required": [
+                "lat",
+                "lng",
+                "name",
+                "tripId"
+            ],
+            "properties": {
+                "arriveTime": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number",
+                    "maximum": 90,
+                    "minimum": -90
+                },
+                "lng": {
+                    "type": "number",
+                    "maximum": 180,
+                    "minimum": -180
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "stayOverTime": {
+                    "type": "integer"
+                },
+                "tripId": {
+                    "type": "string",
+                    "format": "uuid"
+                }
+            }
+        },
         "request.CreateGroupRequest": {
             "type": "object",
             "required": [
@@ -10227,6 +10837,26 @@
                 }
             }
         },
+        "request.CreateSOSRequest": {
+            "type": "object",
+            "properties": {
+                "clientMessageId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "durationSeconds": {
+                    "type": "integer"
+                },
+                "sosType": {
+                    "type": "string",
+                    "enum": [
+                        "breakdown",
+                        "accident",
+                        "health"
+                    ]
+                }
+            }
+        },
         "request.CreateTripRequest": {
             "type": "object",
             "required": [
@@ -10307,6 +10937,10 @@
                 },
                 "stayOverTime": {
                     "type": "integer"
+                },
+                "tripId": {
+                    "type": "string",
+                    "format": "uuid"
                 }
             }
         },
@@ -10748,6 +11382,24 @@
                 }
             }
         },
+        "request.UpdateSOSRequest": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "resolve",
+                        "extend"
+                    ]
+                },
+                "durationSeconds": {
+                    "type": "integer"
+                },
+                "expectedVersion": {
+                    "type": "integer"
+                }
+            }
+        },
         "request.UpdateTripMemberRequest": {
             "type": "object",
             "properties": {
@@ -10851,6 +11503,23 @@
                 "optionId": {
                     "type": "string",
                     "format": "uuid"
+                }
+            }
+        },
+        "response.Actor": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },
@@ -11907,6 +12576,26 @@
                 }
             }
         },
+        "response.ListResponse": {
+            "type": "object",
+            "properties": {
+                "hasMore": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.NotificationResponse"
+                    }
+                },
+                "nextCursor": {
+                    "type": "string"
+                },
+                "unreadCount": {
+                    "type": "integer"
+                }
+            }
+        },
         "response.LoginEnvelope": {
             "type": "object",
             "properties": {
@@ -12076,6 +12765,9 @@
                 "createdTime": {
                     "type": "string"
                 },
+                "destination": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
                 "endTime": {
                     "type": "string"
                 },
@@ -12103,6 +12795,9 @@
                 "note": {
                     "type": "string"
                 },
+                "origin": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
                 "ownerId": {
                     "type": "string",
                     "format": "uuid"
@@ -12124,6 +12819,7 @@
                     "x-nullable": true
                 },
                 "totalDistance": {
+                    "description": "Meters along computed hops of the current main branch.",
                     "type": "number"
                 },
                 "tripType": {
@@ -12135,6 +12831,35 @@
                 },
                 "visibility": {
                     "type": "boolean"
+                }
+            }
+        },
+        "response.NotificationResponse": {
+            "type": "object",
+            "properties": {
+                "actor": {
+                    "$ref": "#/definitions/response.Actor"
+                },
+                "body": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "data": {
+                    "type": "object"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "readAt": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
                 }
             }
         },
@@ -12667,6 +13392,61 @@
                 }
             }
         },
+        "response.SOSListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.SOSResponse"
+                    }
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "offset": {
+                    "type": "integer"
+                }
+            }
+        },
+        "response.SOSResponse": {
+            "type": "object",
+            "properties": {
+                "closeReason": {
+                    "type": "string"
+                },
+                "closedAt": {
+                    "type": "string"
+                },
+                "endAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "sosType": {
+                    "type": "string"
+                },
+                "startAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "tripId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "version": {
+                    "type": "integer"
+                }
+            }
+        },
         "response.StopResponse": {
             "type": "object",
             "properties": {
@@ -12775,6 +13555,9 @@
                 "createdTime": {
                     "type": "string"
                 },
+                "destination": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
                 "endTime": {
                     "type": "string"
                 },
@@ -12799,6 +13582,9 @@
                 "note": {
                     "type": "string"
                 },
+                "origin": {
+                    "$ref": "#/definitions/route.Endpoint"
+                },
                 "ownerId": {
                     "type": "string",
                     "format": "uuid"
@@ -12820,6 +13606,7 @@
                     "x-nullable": true
                 },
                 "totalDistance": {
+                    "description": "Meters along computed hops of the current main branch.",
                     "type": "number"
                 },
                 "tripType": {
@@ -13100,6 +13887,7 @@
                     "x-nullable": true
                 },
                 "totalDistance": {
+                    "description": "Meters along computed hops of the current main branch.",
                     "type": "number"
                 },
                 "tripType": {
@@ -13111,6 +13899,14 @@
                 },
                 "visibility": {
                     "type": "boolean"
+                }
+            }
+        },
+        "response.UnreadCountResponse": {
+            "type": "object",
+            "properties": {
+                "unreadCount": {
+                    "type": "integer"
                 }
             }
         },

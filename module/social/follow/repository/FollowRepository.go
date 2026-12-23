@@ -2,6 +2,8 @@ package repository
 
 import (
 	authModel "Road-To-Destination-BE/module/authentication/model"
+	notificationModel "Road-To-Destination-BE/module/notification/model"
+	notifications "Road-To-Destination-BE/module/notification/repository"
 	"Road-To-Destination-BE/module/social/follow/model"
 	common2 "Road-To-Destination-BE/module/social/internal/common"
 	"Road-To-Destination-BE/module/social/internal/persistence"
@@ -28,7 +30,11 @@ func (r *FollowRepository) Set(ctx context.Context, actor, target uuid.UUID) err
 			return err
 		}
 		row := model.UserFollow{FollowerID: actor, FollowingID: target}
-		return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "follower_id"}, {Name: "following_id"}}, DoNothing: true}).Create(&row).Error
+		result := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "follower_id"}, {Name: "following_id"}}, DoNothing: true}).Create(&row)
+		if result.Error != nil || result.RowsAffected == 0 {
+			return result.Error
+		}
+		return notifications.Append(tx, target, actor, notificationModel.FollowCreated, notificationModel.Data{UserID: &actor})
 	})
 }
 func (r *FollowRepository) Remove(ctx context.Context, actor, target uuid.UUID) error {
