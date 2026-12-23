@@ -16,6 +16,7 @@ import (
 // @Tags social-feed
 // @Produce json
 // @Security BearerAuth
+// @Param q query string false "Phrase in readable attached-trip name or visible main-route endpoints; case/accent/whitespace insensitive, max 256 normalized characters; not post body or author"
 // @Param cursor query string false "Opaque, viewer- and query-scoped cursor"
 // @Param limit query int false "Page size (1-50)" default(20)
 // @Param mode query string false "home or explore" default(home)
@@ -47,7 +48,11 @@ func (ctrl *FeedController) HandleListFeed() gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		out, err := ctrl.service.List(c.Request.Context(), model.FeedQuery{ViewerID: actor, Mode: mode, Type: postType, Cursor: page.Cursor, Limit: page.Limit})
+		keyword, ok := httpx.ParseSearchQuery(c)
+		if !ok {
+			return
+		}
+		out, err := ctrl.service.List(c.Request.Context(), model.FeedQuery{Search: keyword, ViewerID: actor, Mode: mode, Type: postType, Cursor: page.Cursor, Limit: page.Limit})
 		if err != nil {
 			httpx.RespondWithError(c, err)
 			return

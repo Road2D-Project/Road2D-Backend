@@ -8,6 +8,7 @@ import (
 
 	conversationModel "Road-To-Destination-BE/module/conversation/model"
 	"Road-To-Destination-BE/module/trip/model"
+	"Road-To-Destination-BE/module/trip/route"
 	"Road-To-Destination-BE/utils/enum"
 
 	"github.com/google/uuid"
@@ -17,9 +18,11 @@ import (
 
 // TripListRow is the internal projection shared by server-selected list scopes.
 type TripListRow struct {
-	Trip   model.Trip    `gorm:"embedded"`
-	Role   enum.TripRole `gorm:"column:member_role"`
-	Hidden bool          `gorm:"column:member_hidden"`
+	Trip        model.Trip      `gorm:"embedded"`
+	Role        enum.TripRole   `gorm:"column:member_role"`
+	Hidden      bool            `gorm:"column:member_hidden"`
+	Origin      *route.Endpoint `gorm:"-"`
+	Destination *route.Endpoint `gorm:"-"`
 }
 
 // ActiveTripByUser retains the existing repository consumer contract.

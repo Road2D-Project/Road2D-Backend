@@ -6,6 +6,7 @@ import (
 )
 
 type ListFilter struct {
+	Search          string
 	Archived        bool
 	RecruitmentType *enum.PostRecruitmentType
 

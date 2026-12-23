@@ -1,6 +1,7 @@
 package service
 
 import (
+	"Road-To-Destination-BE/module/share/search"
 	common2 "Road-To-Destination-BE/module/social/internal/common"
 	"Road-To-Destination-BE/utils/enum"
 	"context"
@@ -140,6 +141,11 @@ func (s *PostService) Get(ctx context.Context, actor, id uuid.UUID) (response.Po
 }
 
 func (s *PostService) List(ctx context.Context, actor uuid.UUID, filter model.ListFilter, page common2.PageQuery) (response.PostListResponse, error) {
+	normalized, err := search.ParseQuery(filter.Search)
+	if err != nil {
+		return response.PostListResponse{}, common2.ErrInvalidInput
+	}
+	filter.Search = normalized
 	if filter.Archived {
 		if filter.AuthorID != nil && *filter.AuthorID != actor {
 			return response.PostListResponse{}, common2.ErrForbidden
@@ -167,6 +173,7 @@ func (s *PostService) List(ctx context.Context, actor uuid.UUID, filter model.Li
 	if filter.RecruitmentType != nil {
 		scope += "/recruitment/" + filter.RecruitmentType.String()
 	}
+	scope = search.Scope(scope, filter.Search)
 	key, err := s.cursors.Decode(scope, page.Cursor)
 	if err != nil {
 		return response.PostListResponse{}, err

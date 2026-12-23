@@ -1,6 +1,7 @@
 package model
 
 import (
+	"Road-To-Destination-BE/module/share/search"
 	"errors"
 
 	"github.com/google/uuid"
@@ -14,7 +15,7 @@ const (
 	PublicTripListLimit = 50
 )
 
-var ErrInvalidTripListQuery = errors.New("invalid trip list query: sortBy must be startTime/endTime/createdTime/updatedTime, sortOrder must be asc/desc; hidden is only supported by My Trips")
+var ErrInvalidTripListQuery = errors.New("invalid trip list query: sortBy must be startTime/endTime/createdTime/updatedTime, sortOrder must be asc/desc; hidden is only supported by My Trips; q is public-only and at most 256 normalized characters")
 
 // Scope, UserID and Limit are server-owned policy, never bound from HTTP.
 type TripListQuery struct {
@@ -24,9 +25,15 @@ type TripListQuery struct {
 	SortBy    string
 	SortOrder string
 	Limit     int
+	Search    string
 }
 
 func (q TripListQuery) Normalize() (TripListQuery, error) {
+	normalized, err := search.ParseQuery(q.Search)
+	if err != nil {
+		return TripListQuery{}, ErrInvalidTripListQuery
+	}
+	q.Search = normalized
 	if q.SortBy == "" {
 		q.SortBy = "updatedTime"
 	}
@@ -43,7 +50,7 @@ func (q TripListQuery) Normalize() (TripListQuery, error) {
 	}
 	switch q.Scope {
 	case MyTripsScope:
-		if q.UserID == uuid.Nil || q.Limit != 0 {
+		if q.UserID == uuid.Nil || q.Limit != 0 || q.Search != "" {
 			return TripListQuery{}, ErrInvalidTripListQuery
 		}
 		if q.Hidden == "" {

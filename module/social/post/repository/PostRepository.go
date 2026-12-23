@@ -127,6 +127,7 @@ func (r *PostRepository) List(ctx context.Context, actor uuid.UUID, filter model
 			query = query.Where("posts.location_id = ?", *filter.LocationID)
 		}
 		query = persistence.FilterPostType(query, filter.Type)
+		query = persistence.FilterTripSearch(query, tx, actor, filter.Search)
 		var rows []model.Post
 		if err := persistence.BoundaryQuery(query, "posts.", key, false).Order("posts.created_at DESC, posts.id DESC").Limit(limit).Find(&rows).Error; err != nil {
 			return err

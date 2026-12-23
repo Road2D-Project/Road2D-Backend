@@ -1,6 +1,7 @@
 package service
 
 import (
+	"Road-To-Destination-BE/module/share/search"
 	"Road-To-Destination-BE/module/social/feed/model"
 	common2 "Road-To-Destination-BE/module/social/internal/common"
 	postResponse "Road-To-Destination-BE/module/social/post/model/response"
@@ -21,6 +22,11 @@ func NewFeedService(reads FeedReader, cursors *common2.CursorCodec) *FeedService
 	return &FeedService{reads: reads, cursors: cursors}
 }
 func (s *FeedService) List(ctx context.Context, query model.FeedQuery) (postResponse.PostListResponse, error) {
+	normalized, err := search.ParseQuery(query.Search)
+	if err != nil {
+		return postResponse.PostListResponse{}, common2.ErrInvalidInput
+	}
+	query.Search = normalized
 	if query.ViewerID == uuid.Nil || !query.Mode.IsAFeedMode() || (query.Type != nil && !query.Type.IsAPostType()) {
 		return postResponse.PostListResponse{}, common2.ErrInvalidInput
 	}
@@ -29,6 +35,7 @@ func (s *FeedService) List(ctx context.Context, query model.FeedQuery) (postResp
 	}
 	scope := "feed/" + query.ViewerID.String() + "/" + query.Mode.String()
 	scope = common2.PostTypeScope(scope, query.Type)
+	scope = search.Scope(scope, query.Search)
 	key, err := s.cursors.Decode(scope, query.Cursor)
 	if err != nil {
 		return postResponse.PostListResponse{}, err
