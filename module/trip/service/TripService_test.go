@@ -631,7 +631,7 @@ func TestCreateTripStoresReviewedMainBranch(t *testing.T) {
 		byID: map[uuid.UUID]*model.Location{from.ID: &from, to.ID: &to},
 	}, stubAcceptedFriends{})
 
-	_, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
+	created, _, err := svc.CreateTrip(context.Background(), owner.AuthIdentity(), request.CreateTripRequest{
 		IdempotencyKey: uuid.New().String(),
 		Name:           "Ha Giang",
 		TripType:       bronzeType(),
@@ -643,6 +643,9 @@ func TestCreateTripStoresReviewedMainBranch(t *testing.T) {
 	}
 	if trips.main == nil || len(trips.main.Destinations) != 2 || len(trips.main.Travels) != 1 {
 		t.Fatalf("main = %+v", trips.main)
+	}
+	if created.TotalDistance != 12 {
+		t.Fatalf("created trip distance = %v, want reviewed main distance 12m", created.TotalDistance)
 	}
 	for _, pin := range trips.main.Destinations {
 		if pin.CreatedByUserID == nil || *pin.CreatedByUserID != owner.ID {

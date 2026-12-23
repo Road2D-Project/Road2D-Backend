@@ -23,7 +23,7 @@ type TripResponse struct {
 	Visibility    bool            `json:"visibility"`
 	StartTime     *time.Time      `json:"startTime,omitempty"`
 	EndTime       *time.Time      `json:"endTime,omitempty"`
-	TotalDistance float64         `json:"totalDistance"`
+	TotalDistance float64         `json:"totalDistance"` // Meters along computed hops of the current main branch.
 	Note          string          `json:"note"`
 	ImageURL      *string         `json:"imageUrl,omitempty"`
 	ImagePath     *string         `json:"-" swaggerignore:"true"`

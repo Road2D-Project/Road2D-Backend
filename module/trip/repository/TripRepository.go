@@ -107,6 +107,9 @@ func (r *TripRepository) FindTripByID(ctx context.Context, id uuid.UUID) (*model
 	if err != nil {
 		return nil, err
 	}
+	if err := loadTripDistance(ctx, r.db, &trip); err != nil {
+		return nil, err
+	}
 	return &trip, nil
 }
 
@@ -117,6 +120,9 @@ func (r *TripRepository) FindTripByOwnerIdempotencyKey(ctx context.Context, owne
 		return nil, ErrTripNotFound
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := loadTripDistance(ctx, r.db, &trip); err != nil {
 		return nil, err
 	}
 	return &trip, nil
@@ -134,6 +140,9 @@ func (r *TripRepository) FindTripByInviteToken(ctx context.Context, token string
 		return nil, ErrInviteNotFound
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := loadTripDistance(ctx, r.db, &trip); err != nil {
 		return nil, err
 	}
 	return &trip, nil

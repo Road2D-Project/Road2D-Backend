@@ -79,6 +79,13 @@ func (f *publishingFixture) trip(t *testing.T) tripModel.Trip {
 		{Name: "Middle", Lat: 11, Lng: 107, Status: enum.Editing},
 		{Name: "Finish", Lat: 12, Lng: 108, Status: enum.Editing},
 	}}
+	for i := range main.Destinations {
+		main.Destinations[i].ID = uuid.New()
+	}
+	main.Travels = []tripModel.Travel{
+		{FromDestinationID: main.Destinations[0].ID, ToDestinationID: main.Destinations[1].ID, Vehicle: enum.BIKE, DistanceM: 20},
+		{FromDestinationID: main.Destinations[1].ID, ToDestinationID: main.Destinations[2].ID, Vehicle: enum.BIKE, DistanceM: 22},
+	}
 	if err := tripRepo.NewTripRepository(f.db).CreateTripWithMembers(t.Context(), &trip, rows, main); err != nil {
 		t.Fatal(err)
 	}

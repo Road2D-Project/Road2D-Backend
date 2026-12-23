@@ -36,6 +36,7 @@ var (
 	_ = request.UpdateBranchRequest{}
 	_ = request.ConfirmTripImageRequest{}
 	_ = request.AddDraftDestinationRequest{}
+	_ = request.CreateDestinationRequest{}
 	_ = response.DraftDestinationsResponse{}
 	_ = response.TripResponse{}
 	_ = response.TripActionResponse{}
@@ -162,7 +163,8 @@ func (ctrl *TripController) registerGraphRoutes(trips *gin.RouterGroup) {
 func (ctrl *TripController) registerPlanningRoutes(planning *gin.RouterGroup) {
 	planning.POST("/preview", ctrl.rateLimiter.RequireLimiter(), ctrl.HandlePreviewLocations())
 	planning.POST("/location", ctrl.rateLimiter.RequireLimiter(), ctrl.HandleEnsureLocation())
-	planning.POST("/fork/:locationId", ctrl.HandleForkLocation())
+	planning.POST("/fork/:locationId", ctrl.cacheResponse.MarkChanged(), ctrl.HandleForkLocation())
+	planning.POST("/destination", ctrl.cacheResponse.MarkChanged(), ctrl.HandleCreateDestination())
 	planning.GET("/location/:locationId", ctrl.HandleGetLocation())
 	planning.GET("/destination/:destinationId", ctrl.HandleGetDestination())
 	planning.PUT("/destination/:destinationId", ctrl.cacheResponse.MarkChanged(), ctrl.HandleUpdateDestination())

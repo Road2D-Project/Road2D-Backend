@@ -84,7 +84,12 @@ func (r *Reader) ReadTrips(ctx context.Context, viewer uuid.UUID, ids []uuid.UUI
 	if err != nil {
 		return nil, err
 	}
+	distances, err := route.LoadDistances(ctx, r.db, ids)
+	if err != nil {
+		return nil, err
+	}
 	for i := range rows {
+		rows[i].TotalDistance = distances[rows[i].ID]
 		rows[i].Origin = endpoints[rows[i].ID].Origin
 		rows[i].Destination = endpoints[rows[i].ID].Destination
 	}

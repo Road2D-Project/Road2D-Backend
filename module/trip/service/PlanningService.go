@@ -186,7 +186,7 @@ func (s *PlanningService) ForkLocation(ctx context.Context, actorID, locationID 
 		return nil, repository.ErrDestinationForbidden
 	}
 	var result *response.CreateDestinationResponse
-	err := s.transaction(ctx, func(store PlanningStore) error {
+	create := func(store PlanningStore) error {
 		location, err := store.FindLocationById(ctx, locationID)
 		if err != nil {
 			return err
@@ -201,9 +201,22 @@ func (s *PlanningService) ForkLocation(ctx context.Context, actorID, locationID 
 		if err := store.CreateDestination(ctx, pin); err != nil {
 			return err
 		}
+		if req.TripID != nil {
+			if _, err := NewTripBranchService(store, store).AddDraftDestination(ctx, *req.TripID, pin.ID); err != nil {
+				return err
+			}
+		}
 		result = &response.CreateDestinationResponse{DestinationId: pin.ID, LocationId: pin.LocationID, PlaceId: location.PlaceID}
 		return nil
-	})
+	}
+	var err error
+	if req.TripID == nil {
+		err = s.transaction(ctx, create)
+	} else {
+		err = s.mutateTrip(ctx, actorID, *req.TripID, false, func(store PlanningStore, _ enum.TripRole) error {
+			return create(store)
+		})
+	}
 	return result, err
 }
 

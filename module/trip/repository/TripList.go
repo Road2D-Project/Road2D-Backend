@@ -4,7 +4,9 @@ import (
 	"context"
 
 	"Road-To-Destination-BE/module/trip/model"
+	"Road-To-Destination-BE/module/trip/route"
 	"Road-To-Destination-BE/utils/enum"
+	"github.com/google/uuid"
 )
 
 // ListTrips is the single query implementation for discovery and personal lists.
@@ -42,5 +44,19 @@ func (r *TripRepository) ListTrips(ctx context.Context, in model.TripListQuery) 
 	rows := make([]TripListRow, 0)
 	err = selection.Order(columns[query.SortBy] + " " + direction + " NULLS LAST").
 		Order("trips.id " + direction).Scan(&rows).Error
-	return rows, err
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i := range rows {
+		ids[i] = rows[i].Trip.ID
+	}
+	distances, err := route.LoadDistances(ctx, r.db, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].Trip.TotalDistance = distances[rows[i].Trip.ID]
+	}
+	return rows, nil
 }

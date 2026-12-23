@@ -60,6 +60,9 @@ func (r *TripBranchRepository) FindTripWithBranches(ctx context.Context, id uuid
 	if err != nil {
 		return nil, err
 	}
+	if err := loadTripDistance(ctx, r.db, &trip); err != nil {
+		return nil, err
+	}
 	return &trip, nil
 }
 

@@ -185,6 +185,11 @@ func (s *TripService) CreateTrip(ctx context.Context, owner *authModel.AuthUser,
 		IdempotencyKey:  key,
 		IdempotencyHash: hash,
 	}
+	if main != nil {
+		for _, travel := range main.Travels {
+			trip.TotalDistance += travel.DistanceM
+		}
+	}
 	if err := s.trips.CreateTripWithMembers(ctx, trip, members, main); err != nil {
 		if errors.Is(err, repository.ErrIdempotencyKeyTaken) {
 			replayed, replayErr := s.replayCreate(ctx, owner.ID, key, hash)
