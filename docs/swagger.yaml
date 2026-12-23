@@ -32,6 +32,8 @@ definitions:
     properties:
       createdTime:
         type: string
+      destination:
+        $ref: '#/definitions/route.Endpoint'
       endTime:
         type: string
       id:
@@ -49,6 +51,8 @@ definitions:
         type: string
       note:
         type: string
+      origin:
+        $ref: '#/definitions/route.Endpoint'
       ownerId:
         format: uuid
         type: string
@@ -65,6 +69,7 @@ definitions:
         type: string
         x-nullable: true
       totalDistance:
+        description: Meters along computed hops of the current main branch.
         type: number
       tripType:
         example: bronze
@@ -283,6 +288,15 @@ definitions:
       updatedTime:
         type: string
     type: object
+  model.ReadUpdate:
+    properties:
+      all:
+        type: boolean
+      notificationId:
+        type: string
+      readAt:
+        type: string
+    type: object
   model.Result:
     properties:
       closedAt:
@@ -475,6 +489,32 @@ definitions:
     - body
     - clientOperationId
     type: object
+  request.CreateDestinationRequest:
+    properties:
+      arriveTime:
+        type: string
+      lat:
+        maximum: 90
+        minimum: -90
+        type: number
+      lng:
+        maximum: 180
+        minimum: -180
+        type: number
+      name:
+        maxLength: 255
+        type: string
+      stayOverTime:
+        type: integer
+      tripId:
+        format: uuid
+        type: string
+    required:
+    - lat
+    - lng
+    - name
+    - tripId
+    type: object
   request.CreateGroupRequest:
     properties:
       adminUsernames:
@@ -576,6 +616,20 @@ definitions:
     - audience
     - clientOperationId
     type: object
+  request.CreateSOSRequest:
+    properties:
+      clientMessageId:
+        format: uuid
+        type: string
+      durationSeconds:
+        type: integer
+      sosType:
+        enum:
+        - breakdown
+        - accident
+        - health
+        type: string
+    type: object
   request.CreateTripRequest:
     properties:
       endTime:
@@ -632,6 +686,9 @@ definitions:
         type: string
       stayOverTime:
         type: integer
+      tripId:
+        format: uuid
+        type: string
     type: object
   request.ForkTripRequest:
     properties:
@@ -936,6 +993,18 @@ definitions:
     required:
     - mutedUntil
     type: object
+  request.UpdateSOSRequest:
+    properties:
+      action:
+        enum:
+        - resolve
+        - extend
+        type: string
+      durationSeconds:
+        type: integer
+      expectedVersion:
+        type: integer
+    type: object
   request.UpdateTripMemberRequest:
     properties:
       nickname:
@@ -1007,6 +1076,17 @@ definitions:
     properties:
       optionId:
         format: uuid
+        type: string
+    type: object
+  response.Actor:
+    properties:
+      avatarUrl:
+        type: string
+      displayName:
+        type: string
+      id:
+        type: string
+      username:
         type: string
     type: object
   response.AddressComponent:
@@ -1702,6 +1782,19 @@ definitions:
       lng:
         type: number
     type: object
+  response.ListResponse:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/response.NotificationResponse'
+        type: array
+      nextCursor:
+        type: string
+      unreadCount:
+        type: integer
+    type: object
   response.LoginEnvelope:
     properties:
       data:
@@ -1812,6 +1905,8 @@ definitions:
     properties:
       createdTime:
         type: string
+      destination:
+        $ref: '#/definitions/route.Endpoint'
       endTime:
         type: string
       hidden:
@@ -1831,6 +1926,8 @@ definitions:
         type: string
       note:
         type: string
+      origin:
+        $ref: '#/definitions/route.Endpoint'
       ownerId:
         format: uuid
         type: string
@@ -1847,6 +1944,7 @@ definitions:
         type: string
         x-nullable: true
       totalDistance:
+        description: Meters along computed hops of the current main branch.
         type: number
       tripType:
         example: bronze
@@ -1855,6 +1953,25 @@ definitions:
         type: string
       visibility:
         type: boolean
+    type: object
+  response.NotificationResponse:
+    properties:
+      actor:
+        $ref: '#/definitions/response.Actor'
+      body:
+        type: string
+      createdAt:
+        type: string
+      data:
+        type: object
+      id:
+        type: string
+      readAt:
+        type: string
+      title:
+        type: string
+      type:
+        type: string
     type: object
   response.OptionResponse:
     properties:
@@ -2206,6 +2323,43 @@ definitions:
       message:
         type: string
     type: object
+  response.SOSListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/response.SOSResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  response.SOSResponse:
+    properties:
+      closeReason:
+        type: string
+      closedAt:
+        type: string
+      endAt:
+        type: string
+      id:
+        format: uuid
+        type: string
+      sosType:
+        type: string
+      startAt:
+        type: string
+      status:
+        type: string
+      tripId:
+        format: uuid
+        type: string
+      userId:
+        format: uuid
+        type: string
+      version:
+        type: integer
+    type: object
   response.StopResponse:
     properties:
       destinationId:
@@ -2279,6 +2433,8 @@ definitions:
         type: array
       createdTime:
         type: string
+      destination:
+        $ref: '#/definitions/route.Endpoint'
       endTime:
         type: string
       id:
@@ -2296,6 +2452,8 @@ definitions:
         type: string
       note:
         type: string
+      origin:
+        $ref: '#/definitions/route.Endpoint'
       ownerId:
         format: uuid
         type: string
@@ -2312,6 +2470,7 @@ definitions:
         type: string
         x-nullable: true
       totalDistance:
+        description: Meters along computed hops of the current main branch.
         type: number
       tripType:
         example: bronze
@@ -2499,6 +2658,7 @@ definitions:
         type: string
         x-nullable: true
       totalDistance:
+        description: Meters along computed hops of the current main branch.
         type: number
       tripType:
         example: bronze
@@ -2507,6 +2667,11 @@ definitions:
         type: string
       visibility:
         type: boolean
+    type: object
+  response.UnreadCountResponse:
+    properties:
+      unreadCount:
+        type: integer
     type: object
   response.UploadResponse:
     properties:
@@ -2851,6 +3016,7 @@ paths:
         required: true
         type: string
       - description: Exact file size in bytes
+        format: int64
         in: query
         name: sizeBytes
         required: true
@@ -2950,6 +3116,7 @@ paths:
         required: true
         type: string
       - description: Exact file size in bytes
+        format: int64
         in: query
         name: sizeBytes
         required: true
@@ -4008,6 +4175,12 @@ paths:
   /feed:
     get:
       parameters:
+      - description: Phrase in readable attached-trip name or visible main-route endpoints;
+          case/accent/whitespace insensitive, max 256 normalized characters; not post
+          body or author
+        in: query
+        name: q
+        type: string
       - description: Opaque, viewer- and query-scoped cursor
         in: query
         name: cursor
@@ -5293,6 +5466,176 @@ paths:
       summary: List own saved posts that remain visible
       tags:
       - social-bookmark
+  /notifications:
+    get:
+      parameters:
+      - description: Page size (1-100), default 20
+        in: query
+        name: limit
+        type: integer
+      - description: Cursor from the preceding page
+        in: query
+        name: cursor
+        type: string
+      - description: Only unread notifications
+        in: query
+        name: unreadOnly
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.ListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List my notifications
+      tags:
+      - notifications
+  /notifications/{notificationId}/read:
+    patch:
+      parameters:
+      - description: Notification UUID
+        format: uuid
+        in: path
+        name: notificationId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.ReadUpdate'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Mark a notification as read
+      tags:
+      - notifications
+  /notifications/read-all:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.ReadUpdate'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Mark all my notifications as read
+      tags:
+      - notifications
+  /notifications/unread-count:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.UnreadCountResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Count my unread notifications
+      tags:
+      - notifications
+  /planning/destination:
+    post:
+      consumes:
+      - application/json
+      description: Creates an editing pin from name and lat/lng without a catalog
+        location, and adds it to the planning trip's draft atomically. Requires active
+        membership.
+      parameters:
+      - description: Trip and custom map pin
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.CreateDestinationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.CreateDestinationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create custom destination
+      tags:
+      - planning
   /planning/destination/{destinationId}:
     delete:
       description: Deletes a destination that is still editing. A pin that sits only
@@ -5483,7 +5826,9 @@ paths:
       - application/json
       description: Creates an editing destination from a verified location. lat/lng
         and the location link are copied from the location. Optional name overrides
-        the location name.
+        the location name. With tripId, atomically adds the pin to that planning trip's
+        draft; requires active membership. Without tripId, preserves standalone fork
+        behavior.
       parameters:
       - description: Location UUID
         format: uuid
@@ -5918,6 +6263,12 @@ paths:
   /posts:
     get:
       parameters:
+      - description: Phrase in readable attached-trip name or visible main-route endpoints;
+          case/accent/whitespace insensitive, max 256 normalized characters; not post
+          body or author
+        in: query
+        name: q
+        type: string
       - description: Opaque, viewer- and query-scoped cursor
         in: query
         name: cursor
@@ -6912,8 +7263,9 @@ paths:
       - Chatting
   /realtime/me:
     get:
-      description: Shared channel for conversation badges and future notifications.
-        The server derives its room from the authenticated user.
+      description: Shared channel for conversation badges and notification.created/notification.readUpdated
+        events. The server derives its room from the authenticated user. Fetch notifications
+        via REST on every reconnect; events are not replayed.
       responses:
         "101":
           description: WebSocket upgraded
@@ -7752,6 +8104,7 @@ paths:
         required: true
         type: string
       - description: Exact file size in bytes
+        format: int64
         in: query
         name: sizeBytes
         required: true
@@ -8355,6 +8708,187 @@ paths:
       summary: Hide or unhide a trip in my trips
       tags:
       - trips
+  /trips/{tripId}/sos:
+    get:
+      parameters:
+      - description: Trip UUID
+        format: uuid
+        in: path
+        name: tripId
+        required: true
+        type: string
+      - description: Status filter
+        enum:
+        - active
+        - expired
+        - resolved
+        - replaced
+        in: query
+        name: status
+        type: string
+      - description: Page size (1-100, default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset (0-10000)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SOSListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List trip SOS history
+      tags:
+      - tracking-sos
+    post:
+      consumes:
+      - application/json
+      description: Active members of active/stay trips can create their own SOS. Omitted/null
+        durationSeconds uses the type's default. A new operation replaces the user's
+        previous open SOS. Reusing clientMessageId with the same normalized request
+        returns the existing record without extending its lifetime.
+      parameters:
+      - description: Trip UUID
+        format: uuid
+        in: path
+        name: tripId
+        required: true
+        type: string
+      - description: SOS operation
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.CreateSOSRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Idempotent replay
+          schema:
+            $ref: '#/definitions/response.SOSResponse'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.SOSResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create SOS
+      tags:
+      - tracking-sos
+  /trips/{tripId}/sos/{sosId}:
+    patch:
+      consumes:
+      - application/json
+      description: Requires ownership and active membership. Extend adds durationSeconds
+        to the existing endAt (default by type when omitted/null) and cannot exceed
+        the maximum remaining lifetime. expectedVersion prevents duplicate extensions.
+        Resolve retains history and is idempotent once resolved.
+      parameters:
+      - description: Trip UUID
+        format: uuid
+        in: path
+        name: tripId
+        required: true
+        type: string
+      - description: SOS UUID
+        format: uuid
+        in: path
+        name: sosId
+        required: true
+        type: string
+      - description: Action and expectedVersion
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UpdateSOSRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SOSResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/share.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Resolve or extend SOS
+      tags:
+      - tracking-sos
   /trips/{tripId}/travels:
     get:
       description: Returns the travels already stored for the saved branches, one
@@ -8599,6 +9133,12 @@ paths:
         roster is below memberLimit. Private, closed and full trips are omitted before
         the result limit. Invite tokens are never returned.
       parameters:
+      - description: Vietnamese phrase in trip name or main-route origin/destination;
+          case/accent/whitespace insensitive, max 256 normalized characters. Empty
+          means normal listing. Filtered before limit; middle stops are excluded.
+        in: query
+        name: q
+        type: string
       - default: updatedTime
         description: Time field; missing dates sort last
         enum:
