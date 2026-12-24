@@ -1,5 +1,22 @@
 # Discovery phrase search
 
+## My trips
+
+`GET /v1/trips` also accepts `q` using the same normalized phrase match on
+trip name or the current main route's first/last destination. Personal active
+membership and `hidden` still apply; private trips are visible to their members.
+`status` accepts `planning`, `locked`, `active`, `stay`, `completed`.
+`timePhase` accepts `upcoming`, `ongoing`, `past`, using the same schedule rules
+as the returned `timePhase`; trips with incomplete/invalid dates do not match.
+
+Pagination is opt-in: `limit=1..100` requests a page with `hasMore` and an
+optional `nextCursor`; the next request passes that value as `cursor` with the
+same search, filters, sort and user. A cursor without limit uses 20. The cursor
+freezes the time used for the `timePhase` filter across the pages; data edits
+can still change results. Without either parameter, the previous full-list
+response is preserved. Search and filtering happen before pagination, with
+null schedule sort keys last in both directions.
+
 All endpoints below require authentication and accept an optional `q`:
 
 ```http

@@ -199,6 +199,7 @@ func mapTripError(c *gin.Context, err error) {
 		errors.Is(err, repository.ErrTripAlreadyCompleted),
 		errors.Is(err, repository.ErrTripNotActive),
 		errors.Is(err, repository.ErrTripCannotActivate),
+		errors.Is(err, repository.ErrMemberAlreadyOnActiveTrip),
 		errors.Is(err, repository.ErrTripRosterLocked),
 		errors.Is(err, repository.ErrIdempotencyConflict),
 		errors.Is(err, repository.ErrIdempotencyKeyTaken):

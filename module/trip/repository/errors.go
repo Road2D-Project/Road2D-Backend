@@ -52,4 +52,5 @@ var (
 	ErrTripNotActive             = errors.New("trip is not active")
 	ErrTripAlreadyCompleted      = errors.New("trip already completed")
 	ErrTripCannotActivate        = errors.New("trip cannot be activated")
+	ErrMemberAlreadyOnActiveTrip = errors.New("a trip member is already on an active or staying trip")
 )

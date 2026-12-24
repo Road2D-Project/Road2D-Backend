@@ -22,6 +22,11 @@ var _ = response.MyTripListResponse{}
 // @Param hidden query string false "Personal visibility filter" Enums(exclude,only,include) default(exclude)
 // @Param sortBy query string false "Time field; missing schedule dates sort last" Enums(startTime,endTime,createdTime,updatedTime) default(updatedTime)
 // @Param sortOrder query string false "Time order" Enums(asc,desc) default(desc)
+// @Param q query string false "Phrase in trip name or main route endpoints; case and accent insensitive"
+// @Param status query string false "Trip operational status" Enums(planning,locked,active,stay,completed)
+// @Param timePhase query string false "Schedule phase" Enums(upcoming,ongoing,past)
+// @Param limit query int false "Opt-in page size (1-100); omitted means full list"
+// @Param cursor query string false "Cursor returned by preceding page"
 // @Failure 400,500 {object} share.ErrorResponse
 // @Success      200  {object}  response.MyTripListResponse
 // @Failure      401  {object}  share.ErrorResponse

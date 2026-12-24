@@ -9,7 +9,9 @@ type MyTripResponse struct {
 }
 
 type MyTripListResponse struct {
-	Trips []MyTripResponse `json:"trips"`
+	Trips      []MyTripResponse `json:"trips"`
+	HasMore    *bool            `json:"hasMore,omitempty"`
+	NextCursor string           `json:"nextCursor,omitempty"`
 }
 
 func (r *MyTripListResponse) ResolveImageURLs(ctx context.Context, signer ImageURLSigner) error {

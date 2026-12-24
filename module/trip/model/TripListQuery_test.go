@@ -13,7 +13,7 @@ func TestTripListQueryRequiresServerScopeAndKeepsPoliciesSeparate(t *testing.T) 
 		{}, {Scope: TripListScope(100)}, {Scope: MyTripsScope},
 		{Scope: PublicTripsScope, Hidden: "include"},
 		{Scope: MyTripsScope, UserID: actor, Hidden: "invalid"},
-		{Scope: MyTripsScope, UserID: actor, Limit: 1},
+		{Scope: MyTripsScope, UserID: actor, Limit: 102},
 		{Scope: PublicTripsScope, SortBy: "start_time; DROP TABLE trips"},
 		{Scope: PublicTripsScope, SortOrder: "DESC NULLS FIRST"},
 	} {

@@ -10,7 +10,7 @@ import (
 // HandleStartTrip moves a planning trip to active. Leader only.
 //
 // @Summary      Activate trip
-// @Description  Leader only. A planning trip becomes active so realtime tracking can start. A locked, active, stay, or completed trip is rejected.
+// @Description  Leader only. A planning trip becomes active if none of its active members belongs to another active or stay trip. Conflicts return 409. A locked, active, stay, or completed trip is rejected.
 // @Tags         trips
 // @Produce      json
 // @Security     BearerAuth

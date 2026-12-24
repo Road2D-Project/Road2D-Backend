@@ -31,6 +31,7 @@ type TripRecordRepository interface {
 	UpdateInviteToken(ctx context.Context, id uuid.UUID, token string) error
 	DeleteTrip(ctx context.Context, id uuid.UUID) error
 	CompleteTrip(ctx context.Context, id uuid.UUID) error
+	StartTrip(ctx context.Context, id uuid.UUID) error
 	ListActiveTripByUser(ctx context.Context, userID uuid.UUID) ([]repository.ActiveTripByUser, error)
 	ListPublicTrips(ctx context.Context, limit int) ([]model.Trip, error)
 }
@@ -513,21 +514,7 @@ func (s *TripService) cacheTripMemberRole(ctx context.Context, tripID, userID uu
 // StartTrip is the leader's signal that realtime tracking may begin.
 // Only a planning trip becomes active.
 func (s *TripService) StartTrip(ctx context.Context, id uuid.UUID) error {
-	trip, err := s.trips.FindTripByID(ctx, id)
-	if err != nil {
-		return err
-	}
-	switch trip.Status {
-	case enum.TripPlanning:
-		return s.trips.UpdateTripInfo(ctx, id, map[string]any{
-			"status":     enum.TripActive,
-			"updated_at": time.Now(),
-		})
-	case enum.TripCompleted:
-		return repository.ErrTripAlreadyCompleted
-	default:
-		return repository.ErrTripCannotActivate
-	}
+	return s.trips.StartTrip(ctx, id)
 }
 
 // CompleteTrip is the leader's confirmation that the trip is finished.
