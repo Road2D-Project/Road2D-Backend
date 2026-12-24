@@ -39,7 +39,9 @@ func (r *TripBranchRepository) ReplaceTripBranches(ctx context.Context, tripID u
 		for i := range branches {
 			branches[i].TripID = tripID
 		}
-		return tx.Create(&branches).Error
+		// Stops carry back-pointers to their construction-time branches. Saving
+		// those associations can insert a second, empty copy of a subbranch.
+		return tx.Omit("Trip", "SplitFrom", "MergeTo", "Stops.Destination", "Stops.TripBranch").Create(&branches).Error
 	})
 }
 
@@ -48,6 +50,10 @@ func (r *TripBranchRepository) ReplaceTripBranches(ctx context.Context, tripID u
 func (r *TripBranchRepository) FindTripWithBranches(ctx context.Context, id uuid.UUID) (*model.Trip, error) {
 	var trip model.Trip
 	err := r.db.WithContext(ctx).
+		Preload("Branches", func(db *gorm.DB) *gorm.DB {
+			// Draft is an inbox; among route branches the unanchored main is first.
+			return db.Order("CASE WHEN NOT is_draft AND split_from_destination_id IS NULL AND merge_to_destination_id IS NULL THEN 0 WHEN NOT is_draft THEN 1 ELSE 2 END").Order("created_at ASC, id ASC")
+		}).
 		Preload("Branches.Stops", func(db *gorm.DB) *gorm.DB {
 			return db.Order("order_in_branch ASC")
 		}).
