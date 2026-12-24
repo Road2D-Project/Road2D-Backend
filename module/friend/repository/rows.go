@@ -10,6 +10,7 @@ import (
 type FriendRow struct {
 	UserID      uuid.UUID
 	Username    string
+	DisplayName string
 	Status      enum.FriendStatus
 	RequesterID uuid.UUID
 }
@@ -20,5 +21,6 @@ type FriendRow struct {
 type UserCandidate struct {
 	UserID       uuid.UUID
 	Username     string
+	DisplayName  string
 	PhoneMatched bool
 }

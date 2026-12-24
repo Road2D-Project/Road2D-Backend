@@ -31,4 +31,6 @@ type ConversationRow struct {
 type ConversationCursor struct {
 	ActivityAt time.Time `json:"activityAt"`
 	ID         uuid.UUID `json:"id"`
+	Query      string    `json:"q,omitempty"`
+	UnreadOnly bool      `json:"unreadOnly,omitempty"`
 }

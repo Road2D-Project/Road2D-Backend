@@ -15,6 +15,8 @@ import (
 // @Security BearerAuth
 // @Param cursor query string false "Opaque activity/ID cursor"
 // @Param limit query int false "Page size, default 20, maximum 50"
+// @Param q query string false "Phrase in conversation name, case and accent insensitive"
+// @Param unreadOnly query bool false "Only conversations with unread messages"
 // @Success 200 {object} response.ConversationListResponse
 // @Failure 400,401,503 {object} share.ErrorResponse
 // @Router /conversations [get]

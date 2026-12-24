@@ -34,7 +34,7 @@ func TestExactPhoneQueryKeepsOnlyAFullDigitString(t *testing.T) {
 	if got := exactPhoneQuery(" 090-123-4567 "); got != "0901234567" {
 		t.Fatalf("separators = %q", got)
 	}
-	if got := exactPhoneQuery("+84901234567"); got != "84901234567" {
+	if got := exactPhoneQuery("+84901234567"); got != "0901234567" {
 		t.Fatalf("plus = %q", got)
 	}
 	if got := exactPhoneQuery("ann090"); got != "" {

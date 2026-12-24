@@ -10,12 +10,13 @@ import (
 	"Road-To-Destination-BE/module/conversation/model/request"
 	"Road-To-Destination-BE/module/conversation/model/response"
 	"Road-To-Destination-BE/module/conversation/repository"
+	"Road-To-Destination-BE/module/share/search"
 
 	"github.com/google/uuid"
 )
 
 type ConversationReader interface {
-	ListConversations(context.Context, uuid.UUID, *repository.ConversationCursor, int) ([]repository.ConversationRow, error)
+	ListConversations(context.Context, uuid.UUID, *repository.ConversationCursor, int, request.ListConversationsRequest) ([]repository.ConversationRow, error)
 	GetConversation(context.Context, uuid.UUID, uuid.UUID) (*repository.ConversationRow, error)
 	ListMessages(context.Context, uuid.UUID, uuid.UUID, request.ListMessagesRequest) ([]model.Message, error)
 }
@@ -31,6 +32,11 @@ func NewConversationService(reads ConversationReader) *ConversationService {
 }
 
 func (s *ConversationService) ListConversations(ctx context.Context, actor uuid.UUID, query request.ListConversationsRequest) (*response.ConversationListResponse, error) {
+	var err error
+	query.Q, err = search.ParseQuery(query.Q)
+	if err != nil {
+		return nil, ErrInvalidQuery
+	}
 	if query.Limit == 0 {
 		query.Limit = 20
 	}
@@ -41,11 +47,11 @@ func (s *ConversationService) ListConversations(ctx context.Context, actor uuid.
 	if query.Cursor != "" {
 		cursor = &repository.ConversationCursor{}
 		decoded, err := base64.RawURLEncoding.DecodeString(query.Cursor)
-		if err != nil || json.Unmarshal(decoded, cursor) != nil || cursor.ID == uuid.Nil || cursor.ActivityAt.IsZero() {
+		if err != nil || json.Unmarshal(decoded, cursor) != nil || cursor.ID == uuid.Nil || cursor.ActivityAt.IsZero() || cursor.Query != search.Scope("", query.Q) || cursor.UnreadOnly != query.UnreadOnly {
 			return nil, ErrInvalidQuery
 		}
 	}
-	rows, err := s.reads.ListConversations(ctx, actor, cursor, query.Limit)
+	rows, err := s.reads.ListConversations(ctx, actor, cursor, query.Limit, query)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +59,7 @@ func (s *ConversationService) ListConversations(ctx context.Context, actor uuid.
 	if len(rows) > query.Limit {
 		rows = rows[:query.Limit]
 		last := rows[len(rows)-1]
-		encoded, err := json.Marshal(repository.ConversationCursor{ActivityAt: last.LastActivityAt, ID: last.ID})
+		encoded, err := json.Marshal(repository.ConversationCursor{ActivityAt: last.LastActivityAt, ID: last.ID, Query: search.Scope("", query.Q), UnreadOnly: query.UnreadOnly})
 		if err != nil {
 			return nil, err
 		}
@@ -75,6 +81,11 @@ func (s *ConversationService) GetConversation(ctx context.Context, actor, id uui
 }
 
 func (s *ConversationService) ListMessages(ctx context.Context, actor, id uuid.UUID, query request.ListMessagesRequest) (*response.MessageListResponse, error) {
+	var err error
+	query.Q, err = search.ParseQuery(query.Q)
+	if err != nil {
+		return nil, ErrInvalidQuery
+	}
 	if query.Limit == 0 {
 		query.Limit = 30
 	}

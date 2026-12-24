@@ -17,7 +17,9 @@ func (u *UserRepository) FindUserProfile(ctx context.Context, viewer, target uui
 		CASE WHEN u.id=@viewer THEN u.vehicle_note ELSE '' END AS vehicle_note,
 		(SELECT count(*) FROM user_follows f WHERE f.following_id=u.id) AS follower_count,
 		(SELECT count(*) FROM user_follows f WHERE f.follower_id=u.id) AS following_count,
-		EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=@viewer AND f.following_id=u.id) AS viewer_is_following
+		EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=@viewer AND f.following_id=u.id) AS viewer_is_following,
+		COALESCE((SELECT CASE WHEN f.status='accepted' THEN 'friends' WHEN f.status='pending' AND f.requester_id=@viewer THEN 'outgoing' WHEN f.status='pending' THEN 'incoming' ELSE 'none' END FROM friendships f WHERE ((f.user_low_id=@viewer AND f.user_high_id=u.id) OR (f.user_high_id=@viewer AND f.user_low_id=u.id)) LIMIT 1),'none') AS friend_relation,
+		(SELECT count(*) FROM trip_members m JOIN trips t ON t.id=m.trip_id WHERE m.user_id=u.id AND m.status='active' AND t.status='completed' AND (u.id=@viewer OR t.visibility)) AS completed_trip_count
 		FROM users u WHERE u.id=@target`, sql.Named("viewer", viewer), sql.Named("target", target)).Scan(&row)
 	if result.Error != nil {
 		return nil, result.Error

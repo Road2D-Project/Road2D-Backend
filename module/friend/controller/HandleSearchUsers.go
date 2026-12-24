@@ -3,27 +3,28 @@ package controller
 import (
 	"Road-To-Destination-BE/module/authentication/userview"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
 
 // HandleSearchUsers finds accounts to befriend.
-// Username matching is a substring rank (exact, prefix, contains), not typo-tolerant.
-// A query that is only a phone number matches users.number_phone by full equality.
+// Username and display-name matching supports phrases and near matches.
+// A phone number matches only by normalized full-number equality.
 // Partial numbers do not match. The phone itself is not returned.
 //
-// Upgrade later: pg_trgm similarity and a GIN index, display name, cursor
-// pagination, rate limiting, and a block list. Do not fuzzy-match email or phone.
-//
 // @Summary      Search users
-// @Description  Ranked username substring search, at most 20 rows. A full phone number matches number_phone exactly and is not included in the response. Each row has relation none, outgoing, incoming, or friends.
+// @Description  Ranked username/display-name phrase and fuzzy search. Full phone numbers are normalized for equality and never returned. Each row has relation none, outgoing, incoming, or friends.
 // @Tags         friends
 // @Produce      json
 // @Security     BearerAuth
-// @Param        q  query     string  true  "Username fragment, or a full phone number"
+// @Param        q  query     string  true  "Username, display name, or a full phone number"
+// @Param cursor query string false "Cursor scoped to viewer and query"
+// @Param limit query int false "Page size, default 20, maximum 50"
 // @Success      200  {object}  response.FriendSearchResponse
 // @Failure      400  {object}  share.ErrorResponse
 // @Failure      401  {object}  share.ErrorResponse
+// @Failure      429  {object}  share.ErrorResponse
 // @Failure 503 {object} share.ErrorResponse "Profile image lookup or signing unavailable"
 // @Router       /friends/search [get]
 func (ctrl *FriendController) HandleSearchUsers() gin.HandlerFunc {
@@ -32,7 +33,23 @@ func (ctrl *FriendController) HandleSearchUsers() gin.HandlerFunc {
 		if user == nil {
 			return
 		}
-		list, err := ctrl.friendService().Search(c.Request.Context(), user.ID, c.Query("q"))
+		query := c.Request.URL.Query()
+		for _, key := range []string{"q", "cursor", "limit"} {
+			if len(query[key]) > 1 {
+				jsonError(c, http.StatusBadRequest, "duplicate query parameter")
+				return
+			}
+		}
+		limit := 20
+		if value, exists := c.GetQuery("limit"); exists {
+			var err error
+			limit, err = strconv.Atoi(value)
+			if err != nil {
+				jsonError(c, http.StatusBadRequest, "invalid limit")
+				return
+			}
+		}
+		list, err := ctrl.friendService().SearchPage(c.Request.Context(), user.ID, c.Query("q"), c.Query("cursor"), limit)
 		if err != nil {
 			mapFriendError(c, err)
 			return

@@ -14,7 +14,7 @@ import (
 
 type followRowsStub struct{ rows []repository.FollowRow }
 
-func (r followRowsStub) List(context.Context, uuid.UUID, bool, string, *common.Boundary, int) ([]repository.FollowRow, error) {
+func (r followRowsStub) List(context.Context, uuid.UUID, uuid.UUID, bool, string, *common.Boundary, int) ([]repository.FollowRow, error) {
 	return r.rows, nil
 }
 

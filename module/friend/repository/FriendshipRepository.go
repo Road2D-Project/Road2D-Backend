@@ -101,21 +101,36 @@ func (r *FriendshipRepository) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func (r *FriendshipRepository) ListAccepted(ctx context.Context, userID uuid.UUID) ([]FriendRow, error) {
-	return r.listByStatus(ctx, userID, enum.FriendStatusAccepted, false, false)
+	return r.listByStatus(ctx, userID, enum.FriendStatusAccepted, false, false, nil)
+}
+
+// ListAcceptedForTrip only reveals roster membership to an active member.
+func (r *FriendshipRepository) ListAcceptedForTrip(ctx context.Context, userID, tripID uuid.UUID) ([]FriendRow, error) {
+	var allowed bool
+	if err := r.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM trip_members WHERE trip_id = ? AND user_id = ? AND status = 'active')`, tripID, userID).Scan(&allowed).Error; err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, ErrUserNotFound
+	}
+	return r.listByStatus(ctx, userID, enum.FriendStatusAccepted, false, false, &tripID)
 }
 
 func (r *FriendshipRepository) ListPending(ctx context.Context, userID uuid.UUID, incoming bool) ([]FriendRow, error) {
-	return r.listByStatus(ctx, userID, enum.FriendStatusPending, true, incoming)
+	return r.listByStatus(ctx, userID, enum.FriendStatusPending, true, incoming, nil)
 }
 
-func (r *FriendshipRepository) listByStatus(ctx context.Context, userID uuid.UUID, status enum.FriendStatus, pendingOnly bool, incoming bool) ([]FriendRow, error) {
+func (r *FriendshipRepository) listByStatus(ctx context.Context, userID uuid.UUID, status enum.FriendStatus, pendingOnly bool, incoming bool, excludeTripID *uuid.UUID) ([]FriendRow, error) {
 	var scanned []friendScan
 	other := "CASE WHEN f.user_low_id = ? THEN f.user_high_id ELSE f.user_low_id END"
 	query := r.db.WithContext(ctx).
 		Table("friendships AS f").
-		Select(other+" AS user_id, u.username, f.status, f.requester_id", userID).
+		Select(other+" AS user_id, u.username, u.display_name, f.status, f.requester_id", userID).
 		Joins("JOIN users u ON u.id = "+other, userID).
 		Where("f.status = ? AND (f.user_low_id = ? OR f.user_high_id = ?)", status.String(), userID, userID)
+	if excludeTripID != nil {
+		query = query.Where(`EXISTS (SELECT 1 FROM trip_members me WHERE me.trip_id = ? AND me.user_id = ? AND me.status = 'active') AND NOT EXISTS (SELECT 1 FROM trip_members tm WHERE tm.trip_id = ? AND tm.user_id = u.id AND tm.status IN ('active','pending','invited'))`, *excludeTripID, userID, *excludeTripID)
+	}
 	if pendingOnly && incoming {
 		query = query.Where("f.requester_id <> ?", userID)
 	}
@@ -134,6 +149,7 @@ func (r *FriendshipRepository) listByStatus(ctx context.Context, userID uuid.UUI
 		rows = append(rows, FriendRow{
 			UserID:      item.UserID,
 			Username:    item.Username,
+			DisplayName: item.DisplayName,
 			Status:      parsed,
 			RequesterID: item.RequesterID,
 		})
@@ -141,32 +157,15 @@ func (r *FriendshipRepository) listByStatus(ctx context.Context, userID uuid.UUI
 	return rows, nil
 }
 
-// SearchCandidates loads users whose username contains usernameLike, plus an
-// exact number_phone hit when exactPhone is set.
-//
-// usernameLike must already be an escaped ILIKE pattern. Phone comparison is
-// equality on the full stored number. Do not change the phone predicate to
-// ILIKE, prefix, or pg_trgm: a partial number must not match.
-//
-// Upgrade later:
-//   - pg_trgm similarity() and a GIN index on username (this ILIKE does not
-//     tolerate typos)
-//   - a display-name column; do not add email to public search
-//   - an index on users.number_phone if exact lookup gets hot
-//   - cursor pagination instead of searchCandidateCap
-//   - rate limiting, and skip blocked users when a block list exists
-func (r *FriendshipRepository) SearchCandidates(ctx context.Context, viewer uuid.UUID, usernameLike, exactPhone string) ([]UserCandidate, error) {
+// SearchCandidates ranks name matches and exact normalized phone matches before
+// applying the candidate cap. Phone numbers are never searched by substring.
+func (r *FriendshipRepository) SearchCandidates(ctx context.Context, viewer uuid.UUID, keyword, exactPhone string) ([]UserCandidate, error) {
 	var scanned []userScan
-	query := r.db.WithContext(ctx).Table("users").Where("id <> ?", viewer)
-	if exactPhone == "" {
-		query = query.
-			Select("id AS user_id, username, false AS phone_matched").
-			Where("username ILIKE ? ESCAPE '\\'", usernameLike)
-	} else {
-		query = query.
-			Select("id AS user_id, username, (number_phone = ?) AS phone_matched", exactPhone).
-			Where("username ILIKE ? ESCAPE '\\' OR number_phone = ?", usernameLike, exactPhone)
-	}
+	const phone = `CASE WHEN regexp_replace(number_phone,'[^0-9]','','g') ~ '^84[0-9]{9}$' THEN '0' || substring(regexp_replace(number_phone,'[^0-9]','','g') from 3) ELSE regexp_replace(number_phone,'[^0-9]','','g') END`
+	query := r.db.WithContext(ctx).Table("users").Where("id <> ?", viewer).
+		Select("id AS user_id, username, display_name, (? <> '' AND "+phone+" = ?) AS phone_matched", exactPhone, exactPhone).
+		Where(`road2d_search_text(username) LIKE road2d_search_pattern(?) ESCAPE '\' OR road2d_search_text(display_name) LIKE road2d_search_pattern(?) ESCAPE '\' OR (? <> '' AND `+phone+` = ?)`, keyword, keyword, exactPhone, exactPhone).
+		Order(clause.OrderBy{Expression: clause.Expr{SQL: `CASE WHEN ? <> '' AND ` + phone + ` = ? THEN 0 WHEN road2d_search_text(username) = ? OR road2d_search_text(display_name) = ? THEN 1 WHEN left(road2d_search_text(username),char_length(?)) = ? OR left(road2d_search_text(display_name),char_length(?)) = ? THEN 2 ELSE 3 END`, Vars: []any{exactPhone, exactPhone, keyword, keyword, keyword, keyword, keyword, keyword}}}).Order("lower(username), id")
 	if err := query.Limit(searchCandidateCap).Scan(&scanned).Error; err != nil {
 		return nil, err
 	}
@@ -175,6 +174,7 @@ func (r *FriendshipRepository) SearchCandidates(ctx context.Context, viewer uuid
 		out = append(out, UserCandidate{
 			UserID:       item.UserID,
 			Username:     item.Username,
+			DisplayName:  item.DisplayName,
 			PhoneMatched: item.PhoneMatched,
 		})
 	}
@@ -230,6 +230,7 @@ func (r *FriendshipRepository) MissingFriends(ctx context.Context, userID uuid.U
 type friendScan struct {
 	UserID      uuid.UUID `gorm:"column:user_id"`
 	Username    string    `gorm:"column:username"`
+	DisplayName string    `gorm:"column:display_name"`
 	Status      string    `gorm:"column:status"`
 	RequesterID uuid.UUID `gorm:"column:requester_id"`
 }
@@ -237,6 +238,7 @@ type friendScan struct {
 type userScan struct {
 	UserID       uuid.UUID `gorm:"column:user_id"`
 	Username     string    `gorm:"column:username"`
+	DisplayName  string    `gorm:"column:display_name"`
 	PhoneMatched bool      `gorm:"column:phone_matched"`
 }
 

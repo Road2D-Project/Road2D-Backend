@@ -128,12 +128,20 @@ func (r *PostRepository) List(ctx context.Context, actor uuid.UUID, filter model
 		}
 		query = persistence.FilterPostType(query, filter.Type)
 		query = persistence.FilterTripSearch(query, tx, actor, filter.Search)
-		var rows []model.Post
-		if err := persistence.BoundaryQuery(query, "posts.", key, false).Order("posts.created_at DESC, posts.id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		query = persistence.FilterAvailableTrip(query, actor, filter.Available)
+		var listed []persistence.ListedPost
+		if err := persistence.ApplyPostListOptions(query, actor, filter.Options, key).Limit(limit).Find(&listed).Error; err != nil {
 			return err
+		}
+		rows := make([]model.Post, len(listed))
+		for i := range listed {
+			rows[i] = listed[i].Post
 		}
 		var err error
 		views, err = persistence.PostViews(ctx, tx, contexts, actor, rows)
+		for i := range views {
+			views[i].CursorKey.SortValue = listed[i].SortValue
+		}
 		return err
 	})
 	return views, err

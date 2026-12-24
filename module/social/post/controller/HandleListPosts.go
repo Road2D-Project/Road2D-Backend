@@ -25,6 +25,13 @@ import (
 // @Param archived query bool false "Author-only archive management; includes manual and automatically unavailable recruitment posts"
 // @Param recruitmentType query string false "Recruitment category" Enums(driver,passenger,group)
 // @Param type query string false "Stored post type; omitted: all published types" Enums(normal,recruitment,trip)
+// @Param available query bool false "Only posts with a readable trip attachment"
+// @Param sortBy query string false "Sort field" Enums(createdAt,rating,distance) default(createdAt)
+// @Param sortOrder query string false "Sort order" Enums(asc,desc) default(desc)
+// @Param minDistanceM query number false "Minimum visible main-route distance in meters"
+// @Param maxDistanceM query number false "Maximum visible main-route distance in meters"
+// @Param minDays query int false "Minimum trip duration in 24-hour periods, rounded up"
+// @Param maxDays query int false "Maximum trip duration in 24-hour periods, rounded up"
 // @Success 200 {object} response.PostListResponse
 // @Failure 400,401,403,404,409,413,429,503 {object} share.ErrorResponse
 // @Router /posts [get]
@@ -79,7 +86,15 @@ func (ctrl *PostController) HandleListPosts() gin.HandlerFunc {
 			}
 			recruitmentType = &value
 		}
-		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{Search: keyword, Archived: archived, RecruitmentType: recruitmentType, AuthorID: author, TripID: trip, LocationID: location, Type: postType}, page)
+		available, ok := httpx.ParseAvailableQuery(c)
+		if !ok {
+			return
+		}
+		options, ok := httpx.ParsePostListOptions(c)
+		if !ok {
+			return
+		}
+		out, err := ctrl.service.List(c.Request.Context(), actor, model.ListFilter{Search: keyword, Archived: archived, RecruitmentType: recruitmentType, AuthorID: author, TripID: trip, LocationID: location, Type: postType, Available: available, Options: options}, page)
 		if err != nil {
 			httpx.RespondWithError(c, err)
 			return

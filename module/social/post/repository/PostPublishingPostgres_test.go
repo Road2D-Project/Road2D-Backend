@@ -145,6 +145,27 @@ func (f *publishingFixture) patch(t *testing.T, id uuid.UUID, revision int64, fi
 	return post
 }
 
+func TestAvailableTripFilterRunsBeforePagination(t *testing.T) {
+	f := newPublishingFixture(t)
+	visible := f.trip(t)
+	hidden := f.trip(t)
+	wanted := f.create(t, map[string]any{"type": "trip", "tripId": visible.ID})
+	f.create(t, map[string]any{"type": "trip", "tripId": hidden.ID})
+	if err := f.db.Model(&tripModel.Trip{}).Where("id=?", hidden.ID).Update("visibility", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/feed?mode=explore&type=trip&available=true&limit=1", "/posts?type=trip&available=true&limit=1"} {
+		w := f.send(t, 2, "GET", path, "", 200)
+		var out postResponse.PostListResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Items) != 1 || out.Items[0].ID != wanted.ID || out.HasMore {
+			t.Fatalf("%s: %s", path, w.Body.String())
+		}
+	}
+}
+
 func TestPublishingHTTPExplicitTypesWhitelistedCardAndMainEndpoints(t *testing.T) {
 	f := newPublishingFixture(t)
 	trip := f.trip(t)

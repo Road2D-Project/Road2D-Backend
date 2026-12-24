@@ -26,17 +26,25 @@ func (r *FeedRepository) List(ctx context.Context, in model.FeedQuery, key *comm
 		query := persistence.ListedPosts(tx.Model(&postModel.Post{}), in.ViewerID)
 		query = persistence.FilterPostType(query, in.Type)
 		query = persistence.FilterTripSearch(query, tx, in.ViewerID, in.Search)
+		query = persistence.FilterAvailableTrip(query, in.ViewerID, in.Available)
 		if in.Mode == enum.FeedModeHome {
 			query = query.Where("posts.author_id = ? OR posts.author_id IN (SELECT following_id FROM user_follows WHERE follower_id = ?)", in.ViewerID, in.ViewerID)
 		} else {
 			query = query.Where("posts.audience = ?", enum.PostAudienceAuthenticated)
 		}
-		var posts []postModel.Post
-		if err := persistence.BoundaryQuery(query, "posts.", key, false).Order("posts.created_at DESC, posts.id DESC").Limit(limit).Find(&posts).Error; err != nil {
+		var listed []persistence.ListedPost
+		if err := persistence.ApplyPostListOptions(query, in.ViewerID, in.Options, key).Limit(limit).Find(&listed).Error; err != nil {
 			return err
+		}
+		posts := make([]postModel.Post, len(listed))
+		for i := range listed {
+			posts[i] = listed[i].Post
 		}
 		var err error
 		result, err = persistence.PostViews(ctx, tx, r.newContextReader(tx), in.ViewerID, posts)
+		for i := range result {
+			result[i].CursorKey.SortValue = listed[i].SortValue
+		}
 		return err
 	})
 	return result, err

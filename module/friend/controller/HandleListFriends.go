@@ -5,17 +5,18 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
-// HandleListFriends lists accepted friends. Optional q filters usernames with
-// the same substring rank as search, only inside this friend list.
+// HandleListFriends lists accepted friends, optionally filtered by name.
 //
 // @Summary      List friends
-// @Description  Accepted friends of the caller, with count. Optional q keeps usernames that contain the query (exact, then prefix, then substring).
+// @Description  Accepted friends of the caller, with count. Optional q matches username or display name (exact, then prefix, then substring).
 // @Tags         friends
 // @Produce      json
 // @Security     BearerAuth
-// @Param        q  query     string  false  "Username filter"
+// @Param        q  query     string  false  "Username or display-name filter"
+// @Param excludeTripId query string false "Exclude active, pending and invited members of a trip you belong to" format(uuid)
 // @Success      200  {object}  response.FriendListResponse
 // @Failure      401  {object}  share.ErrorResponse
 // @Failure 503 {object} share.ErrorResponse "Profile image lookup or signing unavailable"
@@ -26,7 +27,16 @@ func (ctrl *FriendController) HandleListFriends() gin.HandlerFunc {
 		if user == nil {
 			return
 		}
-		list, err := ctrl.friendService().ListFriends(c.Request.Context(), user.ID, c.Query("q"))
+		var excluded []uuid.UUID
+		if raw, present := c.GetQuery("excludeTripId"); present {
+			id, err := uuid.Parse(raw)
+			if err != nil || id == uuid.Nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid excludeTripId"})
+				return
+			}
+			excluded = append(excluded, id)
+		}
+		list, err := ctrl.friendService().ListFriends(c.Request.Context(), user.ID, c.Query("q"), excluded...)
 		if err != nil {
 			mapFriendError(c, err)
 			return

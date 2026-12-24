@@ -164,8 +164,20 @@ func (s *FriendService) Unfriend(ctx context.Context, userID, otherID uuid.UUID)
 // ListFriends returns accepted friends. query filters usernames with the same
 // substring rank as search. The filter runs in memory over this user's friends.
 // Upgrade later: push that rank into SQL when friend lists outgrow a single page.
-func (s *FriendService) ListFriends(ctx context.Context, userID uuid.UUID, rawQuery string) (*response.FriendListResponse, error) {
-	rows, err := s.directory.ListAccepted(ctx, userID)
+func (s *FriendService) ListFriends(ctx context.Context, userID uuid.UUID, rawQuery string, excludeTripID ...uuid.UUID) (*response.FriendListResponse, error) {
+	var rows []repository.FriendRow
+	var err error
+	if len(excludeTripID) > 0 {
+		store, ok := s.directory.(interface {
+			ListAcceptedForTrip(context.Context, uuid.UUID, uuid.UUID) ([]repository.FriendRow, error)
+		})
+		if !ok {
+			return nil, errors.New("trip filtering unavailable")
+		}
+		rows, err = store.ListAcceptedForTrip(ctx, userID, excludeTripID[0])
+	} else {
+		rows, err = s.directory.ListAccepted(ctx, userID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -180,6 +192,9 @@ func (s *FriendService) ListFriends(ctx context.Context, userID uuid.UUID, rawQu
 		if query != "" {
 			var ok bool
 			score, ok = rankUsername(query, row.Username)
+			if displayScore, displayOK := rankUsername(query, row.DisplayName); displayOK && (!ok || displayScore < score) {
+				score, ok = displayScore, true
+			}
 			if !ok {
 				continue
 			}
@@ -195,8 +210,9 @@ func (s *FriendService) ListFriends(ctx context.Context, userID uuid.UUID, rawQu
 	friends := make([]response.FriendResponse, 0, len(matched))
 	for _, item := range matched {
 		friends = append(friends, response.FriendResponse{
-			UserID:   item.row.UserID,
-			Username: item.row.Username,
+			UserID:      item.row.UserID,
+			Username:    item.row.Username,
+			DisplayName: displayName(item.row.DisplayName, item.row.Username),
 		})
 	}
 	return &response.FriendListResponse{Count: len(friends), Friends: friends}, nil
@@ -213,9 +229,10 @@ func (s *FriendService) ListRequests(ctx context.Context, userID uuid.UUID, inco
 	requests := make([]response.FriendRequestResponse, 0, len(rows))
 	for _, row := range rows {
 		requests = append(requests, response.FriendRequestResponse{
-			UserID:   row.UserID,
-			Username: row.Username,
-			Status:   row.Status,
+			UserID:      row.UserID,
+			Username:    row.Username,
+			DisplayName: displayName(row.DisplayName, row.Username),
+			Status:      row.Status,
 		})
 	}
 	return &response.FriendRequestListResponse{Requests: requests}, nil
@@ -231,7 +248,7 @@ func (s *FriendService) Search(ctx context.Context, viewer uuid.UUID, raw string
 	if len(query) > maxSearchQueryLen {
 		return nil, repository.ErrSearchQueryTooLong
 	}
-	candidates, err := s.directory.SearchCandidates(ctx, viewer, likeContains(query), exactPhoneQuery(raw))
+	candidates, err := s.directory.SearchCandidates(ctx, viewer, query, exactPhoneQuery(raw))
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +260,9 @@ func (s *FriendService) Search(ctx context.Context, viewer uuid.UUID, raw string
 	matched := make([]ranked, 0, len(candidates))
 	for _, candidate := range candidates {
 		score, ok := rankUsername(query, candidate.Username)
+		if displayScore, displayOK := rankUsername(query, candidate.DisplayName); displayOK && (!ok || displayScore < score) {
+			score, ok = displayScore, true
+		}
 		if candidate.PhoneMatched {
 			score = phoneExact
 			ok = true
@@ -254,9 +274,10 @@ func (s *FriendService) Search(ctx context.Context, viewer uuid.UUID, raw string
 		matched = append(matched, ranked{
 			score: score,
 			hit: response.FriendSearchHit{
-				UserID:   candidate.UserID,
-				Username: candidate.Username,
-				Relation: response.RelationNone,
+				UserID:      candidate.UserID,
+				Username:    candidate.Username,
+				DisplayName: displayName(candidate.DisplayName, candidate.Username),
+				Relation:    response.RelationNone,
 			},
 		})
 	}
@@ -299,10 +320,18 @@ func (s *FriendService) lookupUser(ctx context.Context, id uuid.UUID) (*authMode
 
 func requestResponse(user *authModel.User, status enum.FriendStatus) *response.FriendRequestResponse {
 	return &response.FriendRequestResponse{
-		UserID:   user.ID,
-		Username: user.Username,
-		Status:   status,
+		UserID:      user.ID,
+		Username:    user.Username,
+		DisplayName: user.ProfileDisplayName(),
+		Status:      status,
 	}
+}
+
+func displayName(name, username string) string {
+	if name != "" {
+		return name
+	}
+	return username
 }
 
 func relationOf(viewer uuid.UUID, row model.Friendship) response.FriendRelation {
