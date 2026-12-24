@@ -134,6 +134,21 @@ func (s *stubTripRecords) CompleteTrip(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
+func (s *stubTripRecords) StartTrip(ctx context.Context, id uuid.UUID) error {
+	trip, err := s.FindTripByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	switch trip.Status {
+	case enum.TripPlanning:
+		return s.UpdateTripInfo(ctx, id, map[string]any{"status": enum.TripActive})
+	case enum.TripCompleted:
+		return repository.ErrTripAlreadyCompleted
+	default:
+		return repository.ErrTripCannotActivate
+	}
+}
+
 func (s *stubTripRecords) UpdateInviteToken(_ context.Context, id uuid.UUID, token string) error {
 	trip, ok := s.byID[id]
 	if !ok {

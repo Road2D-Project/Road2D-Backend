@@ -21,7 +21,35 @@ const (
 	TripSuggestionRejected  = "trip.invitationSuggestionRejected"
 	TripInvitationAccepted  = "trip.invitationAccepted"
 	TripInvitationDeclined  = "trip.invitationDeclined"
+	PostReacted             = "post.reacted"
+	PostCommented           = "post.commented"
+	PostReplied             = "post.replied"
+	PostRated               = "post.rated"
+	FriendRequested         = "friend.requested"
+	FriendAccepted          = "friend.accepted"
 )
+
+func Category(kind string) string {
+	switch kind {
+	case FollowCreated, PostReacted, PostCommented, PostReplied, PostRated, FriendAccepted:
+		return "community"
+	case FriendRequested, TripJoinRequested, TripJoinAccepted, TripJoinRejected, TripInvitationCreated, TripInvitationSuggested, TripSuggestionRejected, TripInvitationAccepted, TripInvitationDeclined:
+		return "invitations"
+	default:
+		return "explore"
+	}
+}
+
+func TypesInCategory(category string) []string {
+	switch category {
+	case "community":
+		return []string{FollowCreated, PostReacted, PostCommented, PostReplied, PostRated, FriendAccepted}
+	case "invitations":
+		return []string{FriendRequested, TripJoinRequested, TripJoinAccepted, TripJoinRejected, TripInvitationCreated, TripInvitationSuggested, TripSuggestionRejected, TripInvitationAccepted, TripInvitationDeclined}
+	default:
+		return nil
+	}
+}
 
 // Notification is the recipient's durable inbox; outbox rows only deliver changes.
 type Notification struct {
@@ -36,9 +64,11 @@ type Notification struct {
 }
 
 type Data struct {
-	TripID   *uuid.UUID `json:"tripId,omitempty"`
-	TripName string     `json:"tripName,omitempty"`
-	UserID   *uuid.UUID `json:"userId,omitempty"`
+	TripID    *uuid.UUID `json:"tripId,omitempty"`
+	TripName  string     `json:"tripName,omitempty"`
+	UserID    *uuid.UUID `json:"userId,omitempty"`
+	PostID    *uuid.UUID `json:"postId,omitempty"`
+	CommentID *uuid.UUID `json:"commentId,omitempty"`
 }
 
 // ReadUpdate is an invalidation hint for all=true; clients refetch their inbox.

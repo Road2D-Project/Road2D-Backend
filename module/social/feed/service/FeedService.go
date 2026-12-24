@@ -22,6 +22,9 @@ func NewFeedService(reads FeedReader, cursors *common2.CursorCodec) *FeedService
 	return &FeedService{reads: reads, cursors: cursors}
 }
 func (s *FeedService) List(ctx context.Context, query model.FeedQuery) (postResponse.PostListResponse, error) {
+	if err := query.Options.Validate(); err != nil {
+		return postResponse.PostListResponse{}, err
+	}
 	normalized, err := search.ParseQuery(query.Search)
 	if err != nil {
 		return postResponse.PostListResponse{}, common2.ErrInvalidInput
@@ -36,6 +39,10 @@ func (s *FeedService) List(ctx context.Context, query model.FeedQuery) (postResp
 	scope := "feed/" + query.ViewerID.String() + "/" + query.Mode.String()
 	scope = common2.PostTypeScope(scope, query.Type)
 	scope = search.Scope(scope, query.Search)
+	if query.Available {
+		scope += "/available"
+	}
+	scope = query.Options.Scope(scope)
 	key, err := s.cursors.Decode(scope, query.Cursor)
 	if err != nil {
 		return postResponse.PostListResponse{}, err

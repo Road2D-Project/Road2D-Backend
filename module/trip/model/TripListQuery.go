@@ -3,6 +3,7 @@ package model
 import (
 	"Road-To-Destination-BE/module/share/search"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -15,7 +16,12 @@ const (
 	PublicTripListLimit = 50
 )
 
-var ErrInvalidTripListQuery = errors.New("invalid trip list query: sortBy must be startTime/endTime/createdTime/updatedTime, sortOrder must be asc/desc; hidden is only supported by My Trips; q is public-only and at most 256 normalized characters")
+var ErrInvalidTripListQuery = errors.New("invalid trip list query")
+
+type TripListBoundary struct {
+	ID uuid.UUID  `json:"id"`
+	At *time.Time `json:"at"`
+}
 
 // Scope, UserID and Limit are server-owned policy, never bound from HTTP.
 type TripListQuery struct {
@@ -26,6 +32,10 @@ type TripListQuery struct {
 	SortOrder string
 	Limit     int
 	Search    string
+	Status    string
+	TimePhase string
+	Now       time.Time
+	Boundary  *TripListBoundary
 }
 
 func (q TripListQuery) Normalize() (TripListQuery, error) {
@@ -50,8 +60,21 @@ func (q TripListQuery) Normalize() (TripListQuery, error) {
 	}
 	switch q.Scope {
 	case MyTripsScope:
-		if q.UserID == uuid.Nil || q.Limit != 0 || q.Search != "" {
+		if q.UserID == uuid.Nil || q.Limit < 0 || q.Limit > 101 {
 			return TripListQuery{}, ErrInvalidTripListQuery
+		}
+		switch q.Status {
+		case "", "planning", "locked", "active", "stay", "completed":
+		default:
+			return TripListQuery{}, ErrInvalidTripListQuery
+		}
+		switch q.TimePhase {
+		case "", "upcoming", "ongoing", "past":
+		default:
+			return TripListQuery{}, ErrInvalidTripListQuery
+		}
+		if q.Now.IsZero() {
+			q.Now = time.Now().UTC()
 		}
 		if q.Hidden == "" {
 			q.Hidden = "exclude"
@@ -60,7 +83,7 @@ func (q TripListQuery) Normalize() (TripListQuery, error) {
 			return TripListQuery{}, ErrInvalidTripListQuery
 		}
 	case PublicTripsScope:
-		if q.Hidden != "" {
+		if q.Hidden != "" || q.Status != "" || q.TimePhase != "" || q.Boundary != nil {
 			return TripListQuery{}, ErrInvalidTripListQuery
 		}
 		if q.Limit <= 0 || q.Limit > PublicTripListLimit {

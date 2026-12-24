@@ -236,7 +236,7 @@ func Run() error {
 		conversationController.NewChatController(dbConfig.GetDatabase(), authMw, bucketLimiter).WithUserAvatars(userAvatars).WithPollCards(pollCards).WithMessageAssets(newMessageAssets).
 			WithConversationMedia(conversationRepository.NewMessageAssetRepository(dbConfig.GetDatabase(), newMessageMedia)),
 		authenController.NewAuthenticationController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess),
-		friendController.NewFriendController(dbConfig.GetDatabase(), authMw).WithUserAvatars(userAvatars),
+		friendController.NewFriendController(dbConfig.GetDatabase(), authMw).WithUserAvatars(userAvatars).WithSearchLimiter(bucketLimiter),
 		groupController.NewGroupController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw).WithUserAvatars(userAvatars),
 		tripController.NewTripController(dbConfig.GetDatabase(), redisConfig.Client(), mainValidator, authMw, responseCacheMw, goongClient, bucketLimiter, mediaStorage).WithAccessLifecycle(chatAccess).WithUserAvatars(userAvatars),
 		realtimeController.NewLobbyController(authMw, hub, activeTripMemberAuthorizer{db: dbConfig.GetDatabase()}),

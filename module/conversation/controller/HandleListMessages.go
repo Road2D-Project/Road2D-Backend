@@ -17,6 +17,7 @@ import (
 // @Param beforeSeq query int false "Older messages, exclusive; cannot combine with afterSeq"
 // @Param afterSeq query int false "Catch up after sequence, exclusive; zero starts at the beginning"
 // @Param limit query int false "Page size, default 30, maximum 100"
+// @Param q query string false "Phrase in undeleted message text, case and accent insensitive"
 // @Success 200 {object} response.MessageListResponse
 // @Failure 400,401,404,503 {object} share.ErrorResponse
 // @Router /conversations/{conversationId}/messages [get]

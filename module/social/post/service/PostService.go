@@ -141,6 +141,9 @@ func (s *PostService) Get(ctx context.Context, actor, id uuid.UUID) (response.Po
 }
 
 func (s *PostService) List(ctx context.Context, actor uuid.UUID, filter model.ListFilter, page common2.PageQuery) (response.PostListResponse, error) {
+	if err := filter.Options.Validate(); err != nil {
+		return response.PostListResponse{}, err
+	}
 	normalized, err := search.ParseQuery(filter.Search)
 	if err != nil {
 		return response.PostListResponse{}, common2.ErrInvalidInput
@@ -174,6 +177,10 @@ func (s *PostService) List(ctx context.Context, actor uuid.UUID, filter model.Li
 		scope += "/recruitment/" + filter.RecruitmentType.String()
 	}
 	scope = search.Scope(scope, filter.Search)
+	if filter.Available {
+		scope += "/available"
+	}
+	scope = filter.Options.Scope(scope)
 	key, err := s.cursors.Decode(scope, page.Cursor)
 	if err != nil {
 		return response.PostListResponse{}, err

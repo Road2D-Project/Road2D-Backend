@@ -17,7 +17,7 @@ type FollowWriter interface {
 	Remove(context.Context, uuid.UUID, uuid.UUID) error
 }
 type FollowReader interface {
-	List(context.Context, uuid.UUID, bool, string, *common2.Boundary, int) ([]repository.FollowRow, error)
+	List(context.Context, uuid.UUID, uuid.UUID, bool, string, *common2.Boundary, int) ([]repository.FollowRow, error)
 }
 type FollowAvatarSigner interface {
 	DownloadURL(context.Context, string, string) (string, error)
@@ -70,7 +70,7 @@ func (s *FollowService) List(ctx context.Context, actor, target uuid.UUID, follo
 	if err != nil {
 		return response.FollowListResponse{}, err
 	}
-	rows, err := s.reads.List(ctx, target, followers, search, key, page.Limit+1)
+	rows, err := s.reads.List(ctx, actor, target, followers, search, key, page.Limit+1)
 	if err != nil {
 		return response.FollowListResponse{}, err
 	}
@@ -87,7 +87,7 @@ func (s *FollowService) List(ctx context.Context, actor, target uuid.UUID, follo
 		if name == "" {
 			name = row.Username
 		}
-		user := response.FollowUserProfile{ID: row.UserID, Username: row.Username, DisplayName: name}
+		user := response.FollowUserProfile{ID: row.UserID, Username: row.Username, DisplayName: name, ViewerIsFollowing: row.ViewerIsFollowing}
 		if row.AvatarPath != nil && *row.AvatarPath != "" {
 			if s.avatars == nil || objectStorage.ValidateOwnedPath(row.UserID.String(), *row.AvatarPath) != nil {
 				return response.FollowListResponse{}, common2.ErrMediaUnavailable

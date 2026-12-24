@@ -16,8 +16,9 @@ const (
 // FriendSearchHit is a user the caller may befriend.
 // The phone number used to find them is not returned.
 type FriendSearchHit struct {
-	AvatarURL *string        `json:"avatarUrl,omitempty"`
-	UserID    uuid.UUID      `json:"userId" swaggertype:"string" format:"uuid"`
-	Username  string         `json:"username"`
-	Relation  FriendRelation `json:"relation" example:"none"`
+	AvatarURL   *string        `json:"avatarUrl,omitempty"`
+	UserID      uuid.UUID      `json:"userId" swaggertype:"string" format:"uuid"`
+	Username    string         `json:"username"`
+	DisplayName string         `json:"displayName"`
+	Relation    FriendRelation `json:"relation" example:"none"`
 }

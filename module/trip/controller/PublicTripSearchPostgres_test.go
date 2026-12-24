@@ -127,7 +127,7 @@ func TestPublicTripSearchMatchesOnlyNameAndActualMainEndpointsBeforeLimit(t *tes
 	}
 	f.send(t, 1, "GET", "/public?q=a&q=b", 400)
 	f.send(t, 1, "GET", "/public?q="+strings.Repeat("a", 257), 400)
-	f.send(t, 1, "GET", "?q=go", 400)
+	f.send(t, 1, "GET", "?q=go", 200)
 	var normal response.TripListResponse
 	if err := json.Unmarshal(f.send(t, 1, "GET", "/public", 200).Body.Bytes(), &normal); err != nil {
 		t.Fatal(err)

@@ -38,6 +38,26 @@ func listTrips(db *gorm.DB, query model.TripListQuery) ([]TripListRow, error) {
 		if query.Hidden != "include" {
 			selection = selection.Where("membership.hidden = ?", query.Hidden == "only")
 		}
+		if query.Search != "" {
+			selection = selection.Where("trips.id IN (?) OR trips.id IN (?)", route.MatchingTripNames(db, query.Search), route.MatchingTripEndpoints(db, query.Search))
+		}
+		if query.Status != "" {
+			selection = selection.Where("trips.status = ?", query.Status)
+		}
+		if query.TimePhase != "" {
+			selection = selection.Where("trips.start_time IS NOT NULL AND trips.end_time IS NOT NULL AND trips.end_time >= trips.start_time")
+			switch query.TimePhase {
+			case "upcoming":
+				selection = selection.Where("trips.start_time > ?", query.Now)
+			case "ongoing":
+				selection = selection.Where("trips.start_time <= ? AND trips.end_time > ?", query.Now, query.Now)
+			case "past":
+				selection = selection.Where("trips.start_time <= ? AND trips.end_time <= ?", query.Now, query.Now)
+			}
+		}
+		if query.Limit > 0 {
+			selection = selection.Limit(query.Limit)
+		}
 	case model.PublicTripsScope:
 		selection = selection.Where("trips.visibility = ?", true).
 			Where("trips.status = ?", enum.TripPlanning).
@@ -55,6 +75,18 @@ func listTrips(db *gorm.DB, query model.TripListQuery) ([]TripListRow, error) {
 	direction := "DESC"
 	if query.SortOrder == "asc" {
 		direction = "ASC"
+	}
+	if query.Boundary != nil {
+		column := columns[query.SortBy]
+		op := "<"
+		if direction == "ASC" {
+			op = ">"
+		}
+		if query.Boundary.At == nil {
+			selection = selection.Where(column+" IS NULL AND trips.id "+op+" ?", query.Boundary.ID)
+		} else {
+			selection = selection.Where("("+column+" IS NULL OR "+column+" "+op+" ? OR ("+column+" = ? AND trips.id "+op+" ?))", *query.Boundary.At, *query.Boundary.At, query.Boundary.ID)
+		}
 	}
 	rows := make([]TripListRow, 0)
 	err := selection.Order(columns[query.SortBy] + " " + direction + " NULLS LAST").

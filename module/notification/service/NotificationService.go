@@ -13,9 +13,9 @@ import (
 )
 
 type Inbox interface {
-	List(context.Context, uuid.UUID, *repository.Boundary, bool, int) ([]model.Notification, int64, error)
+	ListFiltered(context.Context, uuid.UUID, *repository.Boundary, bool, int, string, string) ([]model.Notification, response.UnreadCounts, error)
+	UnreadCounts(context.Context, uuid.UUID) (response.UnreadCounts, error)
 	Get(context.Context, uuid.UUID, uuid.UUID) (*model.Notification, error)
-	UnreadCount(context.Context, uuid.UUID) (int64, error)
 	MarkRead(context.Context, uuid.UUID, uuid.UUID) (model.ReadUpdate, error)
 	MarkAllRead(context.Context, uuid.UUID) (model.ReadUpdate, error)
 }
@@ -30,12 +30,14 @@ func NewNotificationService(inbox Inbox, avatars *userview.AvatarResolver) *Noti
 }
 
 type cursor struct {
-	User   uuid.UUID           `json:"user"`
-	Unread bool                `json:"unread"`
-	Before repository.Boundary `json:"before"`
+	User     uuid.UUID           `json:"user"`
+	Unread   bool                `json:"unread"`
+	Before   repository.Boundary `json:"before"`
+	Category string              `json:"category,omitempty"`
+	Type     string              `json:"type,omitempty"`
 }
 
-func decodeCursor(value string, user uuid.UUID, unread bool) (*repository.Boundary, error) {
+func decodeCursor(value string, user uuid.UUID, unread bool, category, kind string) (*repository.Boundary, error) {
 	if value == "" {
 		return nil, nil
 	}
@@ -47,14 +49,14 @@ func decodeCursor(value string, user uuid.UUID, unread bool) (*repository.Bounda
 		return nil, ErrInvalidInput
 	}
 	var token cursor
-	if json.Unmarshal(raw, &token) != nil || token.User != user || token.Unread != unread || token.Before.ID == uuid.Nil || token.Before.CreatedAt.IsZero() {
+	if json.Unmarshal(raw, &token) != nil || token.User != user || token.Unread != unread || token.Category != category || token.Type != kind || token.Before.ID == uuid.Nil || token.Before.CreatedAt.IsZero() {
 		return nil, ErrInvalidInput
 	}
 	return &token.Before, nil
 }
 
 func project(row model.Notification) response.NotificationResponse {
-	result := response.NotificationResponse{ID: row.ID, Type: row.Type, Data: row.Data, CreatedAt: row.CreatedAt, ReadAt: row.ReadAt}
+	result := response.NotificationResponse{ID: row.ID, Type: row.Type, Category: model.Category(row.Type), Data: row.Data, CreatedAt: row.CreatedAt, ReadAt: row.ReadAt}
 	if row.Actor != nil {
 		result.Actor = &response.Actor{ID: row.Actor.ID, Username: row.Actor.Username, DisplayName: row.Actor.ProfileDisplayName()}
 	}
@@ -64,18 +66,19 @@ func project(row model.Notification) response.NotificationResponse {
 
 func (s *NotificationService) List(ctx context.Context, user uuid.UUID, input request.ListRequest) (response.ListResponse, error) {
 	result := response.ListResponse{Items: make([]response.NotificationResponse, 0)}
-	if user == uuid.Nil || input.Limit < 1 || input.Limit > 100 {
+	if user == uuid.Nil || input.Limit < 1 || input.Limit > 100 || (input.Category != "" && input.Category != "community" && input.Category != "explore" && input.Category != "invitations") || len(input.Type) > 64 {
 		return result, ErrInvalidInput
 	}
-	before, err := decodeCursor(input.Cursor, user, input.UnreadOnly)
+	before, err := decodeCursor(input.Cursor, user, input.UnreadOnly, input.Category, input.Type)
 	if err != nil {
 		return result, err
 	}
-	rows, count, err := s.inbox.List(ctx, user, before, input.UnreadOnly, input.Limit+1)
+	rows, counts, err := s.inbox.ListFiltered(ctx, user, before, input.UnreadOnly, input.Limit+1, input.Category, input.Type)
 	if err != nil {
 		return result, err
 	}
-	result.UnreadCount = count
+	result.UnreadCounts = counts
+	result.UnreadCount = counts.Community + counts.Explore + counts.Invitations
 	result.HasMore = len(rows) > input.Limit
 	if result.HasMore {
 		rows = rows[:input.Limit]
@@ -88,13 +91,20 @@ func (s *NotificationService) List(ctx context.Context, user uuid.UUID, input re
 	}
 	if result.HasMore {
 		last := rows[len(rows)-1]
-		raw, err := json.Marshal(cursor{User: user, Unread: input.UnreadOnly, Before: repository.Boundary{CreatedAt: last.CreatedAt, ID: last.ID}})
+		raw, err := json.Marshal(cursor{User: user, Unread: input.UnreadOnly, Category: input.Category, Type: input.Type, Before: repository.Boundary{CreatedAt: last.CreatedAt, ID: last.ID}})
 		if err != nil {
 			return result, err
 		}
 		result.NextCursor = base64.RawURLEncoding.EncodeToString(raw)
 	}
 	return result, nil
+}
+
+func (s *NotificationService) UnreadCounts(ctx context.Context, user uuid.UUID) (response.UnreadCounts, error) {
+	if user == uuid.Nil {
+		return response.UnreadCounts{}, ErrInvalidInput
+	}
+	return s.inbox.UnreadCounts(ctx, user)
 }
 
 func (s *NotificationService) Get(ctx context.Context, user, id uuid.UUID) (*response.NotificationResponse, error) {
@@ -110,13 +120,6 @@ func (s *NotificationService) Get(ctx context.Context, user, id uuid.UUID) (*res
 		return nil, err
 	}
 	return &result, nil
-}
-
-func (s *NotificationService) UnreadCount(ctx context.Context, user uuid.UUID) (int64, error) {
-	if user == uuid.Nil {
-		return 0, ErrInvalidInput
-	}
-	return s.inbox.UnreadCount(ctx, user)
 }
 
 func (s *NotificationService) MarkRead(ctx context.Context, user, id uuid.UUID) (model.ReadUpdate, error) {

@@ -31,6 +31,10 @@ func TestSearchMigrationRequiresBothExtensionsAndNormalizesLiteralPhrases(t *tes
 			t.Fatalf("DB normalization of %q = %q want %q: %v", input, actual, search.Normalize(input), err)
 		}
 	}
+	var similarity float32
+	if err := db.Raw("SELECT road2d_search_similarity(?, ?)", "Nguyễn Hoàng Minh", "nguyen hoang min").Scan(&similarity).Error; err != nil || similarity < 0.3 {
+		t.Fatalf("accent-insensitive trigram similarity = %v: %v", similarity, err)
+	}
 	for _, tc := range []struct {
 		field, query string
 		want         bool

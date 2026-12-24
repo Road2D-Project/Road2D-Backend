@@ -31,6 +31,7 @@ var Steps = []Step{
 	{Name: "V21_AddTripMemberHidden", Run: V21_AddTripMemberHidden},
 	{Name: "V22_RequireSearchExtensions", Run: V22_RequireSearchExtensions},
 	{Name: "V23_AddRouteSearch", Run: V23_AddRouteSearch},
+	{Name: "V25_AddFriendSearchSimilarity", Run: V25_AddFriendSearchSimilarity},
 }
 
 // Apply runs Steps in order. AutoMigrate follows, and it will not undo these repairs.

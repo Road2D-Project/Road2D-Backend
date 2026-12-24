@@ -16,14 +16,21 @@ func NewConversationRepository(db *gorm.DB) *ConversationRepository {
 	return &ConversationRepository{db: db}
 }
 
-func (r *ConversationRepository) ListConversations(ctx context.Context, userID uuid.UUID, cursor *ConversationCursor, limit int) ([]ConversationRow, error) {
+func (r *ConversationRepository) ListConversations(ctx context.Context, userID uuid.UUID, cursor *ConversationCursor, limit int, filter request.ListConversationsRequest) ([]ConversationRow, error) {
 	if r.db == nil {
 		return nil, ErrUnavailable
 	}
-	query := conversationSummarySQL + " SELECT * FROM summaries"
+	query := conversationSummarySQL + " SELECT * FROM summaries WHERE true"
 	args := []any{sql.Named("userId", userID), sql.Named("limit", limit+1)}
+	if filter.Q != "" {
+		query += ` AND road2d_search_text(name) LIKE road2d_search_pattern(@searchQuery) ESCAPE '\'`
+		args = append(args, sql.Named("searchQuery", filter.Q))
+	}
+	if filter.UnreadOnly {
+		query += " AND unread_count > 0"
+	}
 	if cursor != nil {
-		query += " WHERE (last_activity_at, id) < (@activityAt, @cursorId)"
+		query += " AND (last_activity_at, id) < (@activityAt, @cursorId)"
 		args = append(args, sql.Named("activityAt", cursor.ActivityAt), sql.Named("cursorId", cursor.ID))
 	}
 	query += " ORDER BY last_activity_at DESC, id DESC LIMIT @limit"
@@ -64,6 +71,9 @@ func (r *ConversationRepository) ListMessages(ctx context.Context, userID, conve
 			return ErrConversationNotFound
 		}
 		rows := tx.Where("conversation_id = ?", conversationID).Limit(query.Limit + 1)
+		if query.Q != "" {
+			rows = rows.Where(`deleted_at IS NULL AND road2d_search_text(text) LIKE road2d_search_pattern(?) ESCAPE '\'`, query.Q)
+		}
 		if query.AfterSeq != nil {
 			rows = rows.Where("seq > ?", *query.AfterSeq).Order("seq ASC")
 		} else {

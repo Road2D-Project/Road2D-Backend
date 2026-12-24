@@ -1,6 +1,7 @@
 package service
 
 import (
+	"Road-To-Destination-BE/module/share/search"
 	"strings"
 	"unicode"
 )
@@ -21,17 +22,9 @@ const (
 	maxSearchQueryLen = 64
 )
 
-// rankUsername scores a case-insensitive username against a normalized query.
-//
-// This is a substring ranker, not typo-tolerant fuzzy search.
-// Upgrade later:
-//   - Postgres pg_trgm similarity() plus a GIN index, so "ngyen" can match "nguyen"
-//   - rank by that similarity score instead of exact / prefix / contains
-//   - search a display name when one exists; do not add email to public search
-//   - cursor pagination instead of searchLimit
-//   - rate-limit the endpoint, and exclude blocked users when a block list exists
+// rankUsername scores an accent-insensitive name against a normalized query.
 func rankUsername(query, username string) (int, bool) {
-	name := strings.ToLower(strings.TrimSpace(username))
+	name := search.Normalize(username)
 	switch {
 	case query == "":
 		return 0, false
@@ -47,7 +40,7 @@ func rankUsername(query, username string) (int, bool) {
 }
 
 func normalizeSearchQuery(raw string) string {
-	return strings.ToLower(strings.TrimSpace(raw))
+	return search.Normalize(raw)
 }
 
 // likeContains builds an ILIKE pattern. % and _ in the query are literals.
@@ -77,5 +70,9 @@ func exactPhoneQuery(raw string) string {
 			return ""
 		}
 	}
-	return digits.String()
+	value := digits.String()
+	if len(value) == 11 && strings.HasPrefix(value, "84") {
+		return "0" + value[2:]
+	}
+	return value
 }

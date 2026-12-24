@@ -9,15 +9,22 @@ their original inviter when its ID was never stored.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/v1/notifications?limit=20&cursor=...&unreadOnly=true` | Newest first, maximum 100 per page |
+| GET | `/v1/notifications?limit=20&cursor=...&unreadOnly=true&category=community&type=user.followed` | Newest first, maximum 100 per page |
 | GET | `/v1/notifications/unread-count` | `{ "unreadCount": 3 }` |
 | PATCH | `/v1/notifications/:notificationId/read` | Idempotently read one owned notification |
 | POST | `/v1/notifications/read-all` | Read currently committed unread notifications |
 
 Write endpoints require no body. `unreadOnly` defaults to false. An empty inbox
 returns `items: []`. A cursor belongs to the current user and unread filter; reuse
-`nextCursor` unchanged. Other users' notification IDs return 404 when marking read.
+`nextCursor` unchanged with the same category, type and unread filter. Other users' notification IDs return 404 when marking read.
 Unknown or duplicate list query parameters return 400.
+
+`category` is optional: `community` covers follows, reactions, comments/replies,
+ratings and accepted friendships; `invitations` covers friendship requests and
+trip admission/invitation events. `explore` is reserved for future discovery
+events. `type` optionally narrows to one exact event type. Both filters apply
+before the cursor and limit. `unreadCounts` always reports the recipient's total
+unread count for each category; the existing `unreadCount` remains the overall total.
 
 List response:
 
@@ -86,6 +93,12 @@ promise global ordering. Only the recipient can read or mark their inbox.
 | Type | Recipient |
 | --- | --- |
 | `user.followed` | Followed user; repeating an existing follow creates nothing |
+| `post.reacted` | Post author, only on initial like |
+| `post.commented` | Post author, only on initial comment creation |
+| `post.replied` | Post author and parent comment author, deduplicated and subject to current post access |
+| `post.rated` | Trip-post author, only on the first rating by this user |
+| `friend.requested` | Addressee of a new/reopened request |
+| `friend.accepted` | Original requester, including acceptance through a cross-request |
 | `trip.joinRequested` | Current active leader/admin |
 | `trip.joinAccepted`, `trip.joinRejected` | Applicant |
 | `trip.invitationSuggested` | Current active leader/admin, excluding the suggesting actor |
@@ -96,7 +109,9 @@ promise global ordering. Only the recipient can read or mark their inbox.
 Self-notifications are skipped. A member's suggestion does not notify the invitee
 until staff approve it. Existing create/fork behavior that directly adds active
 friends is unchanged and is not an invitation event. There are no notifications
-for unfollow, reactions, comments, friend requests or groups in this increment.
+for unfollow, removing reactions, updating ratings or groups in this increment.
+Social event data contains post/comment IDs, not post or comment text. The post
+API rechecks access when opening the target; the notification itself is history.
 
 All producers append notifications and outbox rows inside the domain transaction.
 Failed notification/outbox persistence rolls back the triggering mutation.

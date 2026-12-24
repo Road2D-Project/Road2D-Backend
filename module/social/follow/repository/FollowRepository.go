@@ -42,7 +42,7 @@ func (r *FollowRepository) Remove(ctx context.Context, actor, target uuid.UUID) 
 		return tx.Where("follower_id = ? AND following_id = ?", actor, target).Delete(&model.UserFollow{}).Error
 	})
 }
-func (r *FollowRepository) List(ctx context.Context, target uuid.UUID, followers bool, search string, key *common2.Boundary, limit int) ([]FollowRow, error) {
+func (r *FollowRepository) List(ctx context.Context, viewer, target uuid.UUID, followers bool, search string, key *common2.Boundary, limit int) ([]FollowRow, error) {
 	var result []FollowRow
 	err := persistence.Transaction(ctx, r.db, true, func(tx *gorm.DB) error {
 		var count int64
@@ -62,7 +62,7 @@ func (r *FollowRepository) List(ctx context.Context, target uuid.UUID, followers
 			query = query.Where(`(users.username ILIKE ? ESCAPE '\' OR users.display_name ILIKE ? ESCAPE '\')`, pattern, pattern)
 		}
 		return persistence.BoundaryQuery(query, "follows.", key, false).
-			Select("follows.id, follows.created_at, users.id AS user_id, users.username, users.display_name, users.avatar_url AS avatar_path").
+			Select("follows.id, follows.created_at, users.id AS user_id, users.username, users.display_name, users.avatar_url AS avatar_path, EXISTS (SELECT 1 FROM user_follows mine WHERE mine.follower_id = ? AND mine.following_id = users.id) AS viewer_is_following", viewer).
 			Order("follows.created_at DESC, follows.id DESC").Limit(limit).Scan(&result).Error
 	})
 	return result, err

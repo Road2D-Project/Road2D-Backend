@@ -1,7 +1,10 @@
 package repository
 
 import (
+	notificationModel "Road-To-Destination-BE/module/notification/model"
+	notifications "Road-To-Destination-BE/module/notification/repository"
 	common2 "Road-To-Destination-BE/module/social/internal/common"
+	postModel "Road-To-Destination-BE/module/social/post/model"
 	"context"
 	"errors"
 
@@ -66,6 +69,42 @@ func (r *CommentRepository) Insert(ctx context.Context, row *model.PostComment) 
 	}
 	if result.RowsAffected == 0 {
 		return &pgconn.PgError{Code: "40001", Message: "retry concurrent comment creation"}
+	}
+	if row.AuthorID == nil {
+		return nil
+	}
+	var post postModel.Post
+	if err := r.db.WithContext(ctx).Select("id", "author_id").First(&post, "id = ?", row.PostID).Error; err != nil {
+		return err
+	}
+	data := notificationModel.Data{PostID: &row.PostID, CommentID: &row.ID}
+	recipients := map[uuid.UUID]bool{}
+	if post.AuthorID != nil {
+		recipients[*post.AuthorID] = true
+	}
+	if row.ParentCommentID != nil {
+		var parent model.PostComment
+		if err := r.db.WithContext(ctx).Select("id", "author_id").First(&parent, "id = ? AND post_id = ?", *row.ParentCommentID, row.PostID).Error; err != nil {
+			return err
+		}
+		if parent.AuthorID != nil {
+			recipients[*parent.AuthorID] = true
+		}
+	}
+	kind := notificationModel.PostCommented
+	if row.ParentCommentID != nil {
+		kind = notificationModel.PostReplied
+	}
+	for recipient := range recipients {
+		if err := persistence.AuthorizePost(r.db.WithContext(ctx), recipient, row.PostID); err != nil {
+			if errors.Is(err, common2.ErrNotFound) {
+				continue
+			}
+			return err
+		}
+		if err := notifications.Append(r.db.WithContext(ctx), recipient, *row.AuthorID, kind, data); err != nil {
+			return err
+		}
 	}
 	return nil
 }

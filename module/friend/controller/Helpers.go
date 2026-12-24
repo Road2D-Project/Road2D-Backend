@@ -8,6 +8,7 @@ import (
 	"Road-To-Destination-BE/middleware"
 	authModel "Road-To-Destination-BE/module/authentication/model"
 	"Road-To-Destination-BE/module/friend/repository"
+	"Road-To-Destination-BE/module/friend/service"
 	"Road-To-Destination-BE/module/share"
 
 	"github.com/gin-gonic/gin"
@@ -27,10 +28,11 @@ func mapFriendError(c *gin.Context, err error) {
 		jsonError(c, http.StatusForbidden, err.Error())
 	case errors.Is(err, repository.ErrCannotFriendSelf),
 		errors.Is(err, repository.ErrEmptySearch),
-		errors.Is(err, repository.ErrSearchQueryTooLong):
+		errors.Is(err, repository.ErrSearchQueryTooLong),
+		errors.Is(err, service.ErrInvalidSearchPage):
 		jsonError(c, http.StatusBadRequest, err.Error())
 	default:
-		jsonError(c, http.StatusBadRequest, err.Error())
+		jsonError(c, http.StatusServiceUnavailable, "Friend service temporarily unavailable")
 	}
 }
 

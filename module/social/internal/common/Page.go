@@ -21,6 +21,7 @@ type PageQuery struct {
 type Boundary struct {
 	CreatedAt time.Time `json:"at"`
 	ID        uuid.UUID `json:"id"`
+	SortValue *float64  `json:"sortValue,omitempty"`
 }
 type Page[T any] struct {
 	Items      []T    `json:"items"`

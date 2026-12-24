@@ -1,6 +1,8 @@
 package repository
 
 import (
+	notificationModel "Road-To-Destination-BE/module/notification/model"
+	notifications "Road-To-Destination-BE/module/notification/repository"
 	"Road-To-Destination-BE/module/social/internal/common"
 	"Road-To-Destination-BE/module/social/internal/persistence"
 	postModel "Road-To-Destination-BE/module/social/post/model"
@@ -60,7 +62,17 @@ func (r *RatingRepository) Set(ctx context.Context, actor, postID uuid.UUID, sco
 			return common.ErrForbidden
 		}
 		row := model.PostRating{PostID: postID, UserID: actor, Score: score}
-		return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "post_id"}, {Name: "user_id"}}, DoUpdates: clause.Assignments(map[string]any{"score": score, "updated_at": time.Now().UTC()})}).Create(&row).Error
+		var existing int64
+		if err := tx.Model(&model.PostRating{}).Where("post_id=? AND user_id=?", postID, actor).Count(&existing).Error; err != nil {
+			return err
+		}
+		if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "post_id"}, {Name: "user_id"}}, DoUpdates: clause.Assignments(map[string]any{"score": score, "updated_at": time.Now().UTC()})}).Create(&row).Error; err != nil {
+			return err
+		}
+		if existing > 0 || post.AuthorID == nil {
+			return nil
+		}
+		return notifications.Append(tx, *post.AuthorID, actor, notificationModel.PostRated, notificationModel.Data{PostID: &postID})
 	})
 }
 func (r *RatingRepository) Remove(ctx context.Context, actor, postID uuid.UUID) error {

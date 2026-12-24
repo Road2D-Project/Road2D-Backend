@@ -24,9 +24,15 @@ var (
 )
 
 type FriendController struct {
-	avatars *userview.AvatarResolver
-	db      *gorm.DB
-	auth    *middleware.AuthenticationMiddleware
+	avatars       *userview.AvatarResolver
+	db            *gorm.DB
+	auth          *middleware.AuthenticationMiddleware
+	searchLimiter middleware.RateLimiter
+}
+
+func (ctrl *FriendController) WithSearchLimiter(limiter middleware.RateLimiter) *FriendController {
+	ctrl.searchLimiter = limiter
+	return ctrl
 }
 
 func NewFriendController(db *gorm.DB, auth *middleware.AuthenticationMiddleware) *FriendController {
@@ -37,7 +43,11 @@ func (ctrl *FriendController) RegisterRoutes(router *gin.RouterGroup) {
 	friends := router.Group("/friends", ctrl.auth.RequireAuth())
 	{
 		friends.GET("", ctrl.HandleListFriends())
-		friends.GET("/search", ctrl.HandleSearchUsers())
+		if ctrl.searchLimiter != nil {
+			friends.GET("/search", ctrl.searchLimiter.RequireLimiter(), ctrl.HandleSearchUsers())
+		} else {
+			friends.GET("/search", ctrl.HandleSearchUsers())
+		}
 		friends.GET("/requests", ctrl.HandleListRequests())
 		friends.POST("/requests/:userId", ctrl.HandleSendRequest())
 		friends.POST("/requests/:userId/respond", ctrl.HandleRespondRequest())

@@ -12,6 +12,8 @@ import (
 	"Road-To-Destination-BE/module/authentication/service"
 	"Road-To-Destination-BE/module/share/configuration"
 	followModel "Road-To-Destination-BE/module/social/follow/model"
+	tripModel "Road-To-Destination-BE/module/trip/model"
+	"Road-To-Destination-BE/utils/enum"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -33,6 +35,31 @@ func TestProfileHTTPPersistsPartialChangesAndProtectsPrivateFields(t *testing.T)
 		if err := db.Create(&edge).Error; err != nil {
 			t.Fatal(err)
 		}
+	}
+	journey := tripModel.Trip{OwnerID: owner.ID, Name: "completed", Status: enum.TripCompleted, MemberLimit: 15, Visibility: true, InviteToken: uuid.NewString(), IdempotencyKey: uuid.NewString(), IdempotencyHash: "test"}
+	if err := db.Create(&journey).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&tripModel.TripMember{TripID: journey.ID, UserID: owner.ID, Role: enum.TripRoleLeader, Status: enum.MembershipActive}).Error; err != nil {
+		t.Fatal(err)
+	}
+	points := []tripModel.Destination{{Name: "start", Lat: 10, Lng: 106, Status: enum.Editing}, {Name: "end", Lat: 11, Lng: 107, Status: enum.Editing}}
+	for i := range points {
+		if err := db.Create(&points[i]).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	main := tripModel.TripBranch{TripID: journey.ID}
+	if err := db.Create(&main).Error; err != nil {
+		t.Fatal(err)
+	}
+	for i := range points {
+		if err := db.Create(&tripModel.BranchDestination{TripBranchID: main.ID, DestinationID: points[i].ID, OrderInBranch: i}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Create(&tripModel.Travel{TripID: journey.ID, FromDestinationID: points[0].ID, ToDestinationID: points[1].ID, Vehicle: enum.BIKE, DistanceM: 1350.5}).Error; err != nil {
+		t.Fatal(err)
 	}
 	ctrl := avatarTestController(t)
 	ctrl.db = db
@@ -77,6 +104,9 @@ func TestProfileHTTPPersistsPartialChangesAndProtectsPrivateFields(t *testing.T)
 	if initial.FollowerCount != 1 || initial.FollowingCount != 1 || initial.ViewerIsFollowing {
 		t.Fatalf("wrong own follow stats: %+v", initial)
 	}
+	if initial.TotalDistanceM != 1350.5 {
+		t.Fatalf("wrong own distance: %+v", initial)
+	}
 	w := send(&owner, "PATCH", path, `{"displayName":"  Nguyễn Tấn Đạt ","bio":"  Một người thích ngắm biển  ","vehicleName":"Wave tàu","vehicleNote":"63AD-11699"}`, 204)
 	if w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatal("invalid PATCH response")
@@ -89,6 +119,9 @@ func TestProfileHTTPPersistsPartialChangesAndProtectsPrivateFields(t *testing.T)
 	public := read(&other, publicPath)
 	if public.FollowerCount != 1 || public.FollowingCount != 1 || !public.ViewerIsFollowing {
 		t.Fatalf("wrong other-viewer follow stats: %+v", public)
+	}
+	if public.TotalDistanceM != 1350.5 {
+		t.Fatalf("wrong public distance: %+v", public)
 	}
 	if public.Bio != got.Bio || public.DisplayName != got.DisplayName || public.VehicleName != got.VehicleName || public.Email != "" || public.NumberPhone != "" || public.VehicleNote != nil {
 		t.Fatalf("wrong public projection: %+v", public)
