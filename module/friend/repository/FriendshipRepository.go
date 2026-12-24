@@ -1,6 +1,8 @@
 package repository
 
 import (
+	notificationModel "Road-To-Destination-BE/module/notification/model"
+	notifications "Road-To-Destination-BE/module/notification/repository"
 	"context"
 	"errors"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // searchCandidateCap bounds the SQL scan before the service ranks and cuts
@@ -40,7 +43,16 @@ func (r *FriendshipRepository) FindPair(ctx context.Context, a, b uuid.UUID) (*m
 }
 
 func (r *FriendshipRepository) Insert(ctx context.Context, row *model.Friendship) error {
-	err := r.db.WithContext(ctx).Create(row).Error
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(row).Error; err != nil {
+			return err
+		}
+		if !row.Status.IsPending() {
+			return nil
+		}
+		recipient := row.OtherUser(row.RequesterID)
+		return notifications.Append(tx, recipient, row.RequesterID, notificationModel.FriendRequested, notificationModel.Data{UserID: &row.RequesterID})
+	})
 	if isUniqueViolation(err) {
 		return ErrRequestAlreadySent
 	}
@@ -48,7 +60,40 @@ func (r *FriendshipRepository) Insert(ctx context.Context, row *model.Friendship
 }
 
 func (r *FriendshipRepository) Save(ctx context.Context, row *model.Friendship) error {
-	return r.db.WithContext(ctx).Save(row).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var old model.Friendship
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&old, "id = ?", row.ID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrRequestNotFound
+			}
+			return err
+		}
+		if old.Status.IsAccepted() {
+			return ErrAlreadyFriends
+		}
+		if row.Status.IsAccepted() && !old.Status.IsPending() {
+			return ErrRequestNotFound
+		}
+		if !row.Status.IsPending() && (!old.Status.IsPending() || old.RequesterID != row.RequesterID) {
+			return ErrRequestNotFound
+		}
+		if row.Status.IsPending() && old.Status.IsPending() {
+			return ErrRequestAlreadySent
+		}
+		if err := tx.Model(&model.Friendship{}).Where("id = ?", row.ID).Updates(map[string]any{"status": row.Status, "requester_id": row.RequesterID}).Error; err != nil {
+			return err
+		}
+		switch {
+		case row.Status.IsAccepted():
+			actor := old.OtherUser(old.RequesterID)
+			return notifications.Append(tx, old.RequesterID, actor, notificationModel.FriendAccepted, notificationModel.Data{UserID: &actor})
+		case row.Status.IsPending():
+			actor := row.RequesterID
+			return notifications.Append(tx, row.OtherUser(actor), actor, notificationModel.FriendRequested, notificationModel.Data{UserID: &actor})
+		default:
+			return nil
+		}
+	})
 }
 
 func (r *FriendshipRepository) Delete(ctx context.Context, id uuid.UUID) error {

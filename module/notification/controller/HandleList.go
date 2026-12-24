@@ -16,6 +16,8 @@ import (
 // @Param limit query int false "Page size (1-100), default 20"
 // @Param cursor query string false "Cursor from the preceding page"
 // @Param unreadOnly query bool false "Only unread notifications"
+// @Param category query string false "Notification category" Enums(community,explore,invitations)
+// @Param type query string false "Exact notification type"
 // @Success 200 {object} response.ListResponse
 // @Failure 400,401,503 {object} share.ErrorResponse
 // @Router /notifications [get]
@@ -42,6 +44,18 @@ func (ctrl *NotificationController) HandleList() gin.HandlerFunc {
 				input.Limit = value
 			case "cursor":
 				input.Cursor = values[0]
+			case "category":
+				input.Category = values[0]
+				if input.Category == "" {
+					mapNotificationError(c, service.ErrInvalidInput)
+					return
+				}
+			case "type":
+				input.Type = values[0]
+				if input.Type == "" {
+					mapNotificationError(c, service.ErrInvalidInput)
+					return
+				}
 			case "unreadOnly":
 				if values[0] != "true" && values[0] != "false" {
 					mapNotificationError(c, service.ErrInvalidInput)

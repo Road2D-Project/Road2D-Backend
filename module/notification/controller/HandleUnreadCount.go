@@ -19,11 +19,11 @@ func (ctrl *NotificationController) HandleUnreadCount() gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		count, err := ctrl.service.UnreadCount(c.Request.Context(), user)
+		counts, err := ctrl.service.UnreadCounts(c.Request.Context(), user)
 		if err != nil {
 			mapNotificationError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"unreadCount": count})
+		c.JSON(http.StatusOK, gin.H{"unreadCount": counts.Community + counts.Explore + counts.Invitations, "unreadCounts": counts})
 	}
 }

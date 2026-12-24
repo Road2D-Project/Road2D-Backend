@@ -10,6 +10,18 @@ Authorization: Bearer {{accessToken}}
 GET {{baseUrl}}/notifications?limit=20&unreadOnly=true
 Authorization: Bearer {{accessToken}}
 
+### Community notifications
+GET {{baseUrl}}/notifications?category=community&limit=20
+Authorization: Bearer {{accessToken}}
+
+### Unread invitations
+GET {{baseUrl}}/notifications?category=invitations&unreadOnly=true&limit=20
+Authorization: Bearer {{accessToken}}
+
+### Exact notification type
+GET {{baseUrl}}/notifications?type=friend.requested&limit=20
+Authorization: Bearer {{accessToken}}
+
 ### Badge
 GET {{baseUrl}}/notifications/unread-count
 Authorization: Bearer {{accessToken}}

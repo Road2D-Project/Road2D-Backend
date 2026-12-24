@@ -2,6 +2,7 @@ package repository
 
 import (
 	"Road-To-Destination-BE/module/notification/model"
+	"Road-To-Destination-BE/module/notification/model/response"
 	"context"
 	"database/sql"
 	"errors"
@@ -31,13 +32,50 @@ func withActor(db *gorm.DB) *gorm.DB {
 }
 
 func (r *NotificationRepository) List(ctx context.Context, user uuid.UUID, before *Boundary, unread bool, limit int) ([]model.Notification, int64, error) {
+	rows, counts, err := r.ListFiltered(ctx, user, before, unread, limit, "", "")
+	return rows, counts.Community + counts.Explore + counts.Invitations, err
+}
+
+func unreadCounts(db *gorm.DB, user uuid.UUID) (response.UnreadCounts, error) {
+	var counts []struct {
+		Type  string
+		Count int64
+	}
+	var result response.UnreadCounts
+	if err := inbox(db, user).Select("type, count(*) AS count").Where("read_at IS NULL").Group("type").Scan(&counts).Error; err != nil {
+		return result, err
+	}
+	for _, row := range counts {
+		switch model.Category(row.Type) {
+		case "community":
+			result.Community += row.Count
+		case "invitations":
+			result.Invitations += row.Count
+		default:
+			result.Explore += row.Count
+		}
+	}
+	return result, nil
+}
+
+func (r *NotificationRepository) ListFiltered(ctx context.Context, user uuid.UUID, before *Boundary, unread bool, limit int, category, kind string) ([]model.Notification, response.UnreadCounts, error) {
 	rows := make([]model.Notification, 0)
-	var count int64
+	var counts response.UnreadCounts
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := inbox(tx, user).Where("read_at IS NULL").Count(&count).Error; err != nil {
+		var err error
+		counts, err = unreadCounts(tx, user)
+		if err != nil {
 			return err
 		}
 		query := inbox(tx, user)
+		if category == "explore" {
+			query = query.Where("type NOT IN ?", append(model.TypesInCategory("community"), model.TypesInCategory("invitations")...))
+		} else if category != "" {
+			query = query.Where("type IN ?", model.TypesInCategory(category))
+		}
+		if kind != "" {
+			query = query.Where("type = ?", kind)
+		}
 		if unread {
 			query = query.Where("read_at IS NULL")
 		}
@@ -46,7 +84,11 @@ func (r *NotificationRepository) List(ctx context.Context, user uuid.UUID, befor
 		}
 		return withActor(query).Order("created_at DESC, id DESC").Limit(limit).Find(&rows).Error
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	return rows, count, err
+	return rows, counts, err
+}
+
+func (r *NotificationRepository) UnreadCounts(ctx context.Context, user uuid.UUID) (response.UnreadCounts, error) {
+	return unreadCounts(r.db.WithContext(ctx), user)
 }
 
 func (r *NotificationRepository) Get(ctx context.Context, user, id uuid.UUID) (*model.Notification, error) {

@@ -17,6 +17,7 @@ type Actor struct {
 type NotificationResponse struct {
 	ID        uuid.UUID       `json:"id"`
 	Type      string          `json:"type"`
+	Category  string          `json:"category"`
 	Title     string          `json:"title"`
 	Body      string          `json:"body"`
 	Actor     *Actor          `json:"actor"`
@@ -33,8 +34,15 @@ func (r *NotificationResponse) AvatarTargets() []userview.AvatarTarget {
 }
 
 type ListResponse struct {
-	Items       []NotificationResponse `json:"items"`
-	HasMore     bool                   `json:"hasMore"`
-	NextCursor  string                 `json:"nextCursor,omitempty"`
-	UnreadCount int64                  `json:"unreadCount"`
+	Items        []NotificationResponse `json:"items"`
+	HasMore      bool                   `json:"hasMore"`
+	NextCursor   string                 `json:"nextCursor,omitempty"`
+	UnreadCount  int64                  `json:"unreadCount"`
+	UnreadCounts UnreadCounts           `json:"unreadCounts"`
+}
+
+type UnreadCounts struct {
+	Community   int64 `json:"community"`
+	Explore     int64 `json:"explore"`
+	Invitations int64 `json:"invitations"`
 }

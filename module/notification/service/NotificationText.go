@@ -17,6 +17,18 @@ func notificationText(row model.Notification, actor *response.Actor) (string, st
 	switch row.Type {
 	case model.FollowCreated:
 		return "Người theo dõi mới", name + " đã theo dõi bạn."
+	case model.PostReacted:
+		return "Lượt thích mới", name + " đã thích bài viết của bạn."
+	case model.PostCommented:
+		return "Bình luận mới", name + " đã bình luận bài viết của bạn."
+	case model.PostReplied:
+		return "Phản hồi mới", name + " đã phản hồi bình luận."
+	case model.PostRated:
+		return "Đánh giá mới", name + " đã đánh giá chuyến đi của bạn."
+	case model.FriendRequested:
+		return "Lời mời kết bạn", name + " đã gửi lời mời kết bạn."
+	case model.FriendAccepted:
+		return "Kết bạn thành công", name + " đã chấp nhận lời mời kết bạn."
 	case model.TripJoinRequested:
 		return "Yêu cầu tham gia chuyến đi", fmt.Sprintf("%s muốn tham gia chuyến %s.", name, data.TripName)
 	case model.TripJoinAccepted:

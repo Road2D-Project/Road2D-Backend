@@ -156,7 +156,8 @@ func TestHTTPInboxPaginatesTiesSignsAvatarsAndEnforcesOwnership(t *testing.T) {
 		t.Fatalf("unread page=%s", raw)
 	}
 	sendNotificationHTTP(t, router, &user, "POST", "/read-all", 200)
-	if string(sendNotificationHTTP(t, router, &user, "GET", "/unread-count", 200)) != "{\"unreadCount\":0}" {
+	var badge response.UnreadCountResponse
+	if json.Unmarshal(sendNotificationHTTP(t, router, &user, "GET", "/unread-count", 200), &badge) != nil || badge.UnreadCount != 0 {
 		t.Fatal("badge did not reset")
 	}
 	raw = sendNotificationHTTP(t, router, &other, "GET", "", 200)
@@ -253,4 +254,42 @@ func TestNotificationsUseExistingPersonalSocketAndOfflineInboxRecovery(t *testin
 		t.Fatal(err)
 	}
 	next(realtime.MsgTypeError)
+}
+
+func TestNotificationFiltersAndCategoryBadgesBeforePagination(t *testing.T) {
+	db := notificationDB(t)
+	user, actor := notificationUser(t, db), notificationUser(t, db)
+	for _, kind := range []string{model.FollowCreated, model.PostReacted, model.FriendAccepted, model.TripJoinRequested, model.FriendRequested} {
+		if err := db.Transaction(func(tx *gorm.DB) error { return repository.Append(tx, user.ID, actor.ID, kind, model.Data{}) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	router, _, _ := notificationRouter(t, db)
+	var page response.ListResponse
+	raw := sendNotificationHTTP(t, router, &user, "GET", "?category=community&limit=1", 200)
+	if json.Unmarshal(raw, &page) != nil || len(page.Items) != 1 || page.Items[0].Category != "community" || !page.HasMore || page.UnreadCount != 5 || page.UnreadCounts.Community != 3 || page.UnreadCounts.Invitations != 2 || page.UnreadCounts.Explore != 0 {
+		t.Fatalf("community page=%s", raw)
+	}
+	cursor := page.NextCursor
+	sendNotificationHTTP(t, router, &user, "GET", "?category=invitations&limit=1&cursor="+url.QueryEscape(cursor), 400)
+	sendNotificationHTTP(t, router, &user, "GET", "?category=bad", 400)
+	sendNotificationHTTP(t, router, &user, "GET", "?category=", 400)
+	sendNotificationHTTP(t, router, &user, "GET", "?type=", 400)
+	raw = sendNotificationHTTP(t, router, &user, "GET", "?category=invitations", 200)
+	if json.Unmarshal(raw, &page) != nil || len(page.Items) != 2 {
+		t.Fatalf("invitations=%s", raw)
+	}
+	raw = sendNotificationHTTP(t, router, &user, "GET", "?type="+url.QueryEscape(model.FollowCreated), 200)
+	if json.Unmarshal(raw, &page) != nil || len(page.Items) != 1 || page.Items[0].Type != model.FollowCreated {
+		t.Fatalf("type=%s", raw)
+	}
+	raw = sendNotificationHTTP(t, router, &user, "GET", "?category=explore", 200)
+	if json.Unmarshal(raw, &page) != nil || len(page.Items) != 0 {
+		t.Fatalf("explore=%s", raw)
+	}
+	var badge response.UnreadCountResponse
+	raw = sendNotificationHTTP(t, router, &user, "GET", "/unread-count", 200)
+	if json.Unmarshal(raw, &badge) != nil || badge.UnreadCount != 5 || badge.UnreadCounts.Community != 3 || badge.UnreadCounts.Invitations != 2 {
+		t.Fatalf("badges=%s", raw)
+	}
 }
