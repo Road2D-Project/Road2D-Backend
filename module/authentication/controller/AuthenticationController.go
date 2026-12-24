@@ -169,7 +169,7 @@ func (ctrl AuthenticationController) HandleLogin() gin.HandlerFunc {
 
 // HandleGetUserProfile godoc
 // @Summary      Get user profile
-// @Description  Return a user profile by UUID, including display name, bio and vehicle name. Email, phone and vehicle notes are owner-only. An unset display name falls back to username. Includes followerCount, followingCount and viewerIsFollowing.
+// @Description  Return a user profile by UUID, including display name, bio and vehicle name. Email, phone and vehicle notes are owner-only. An unset display name falls back to username. Includes follower and friend details. totalDistanceM sums current main-route distances for public completed trips with active membership.
 // @Tags         auth
 // @Produce      json
 // @Param        id   path      string  true  "User UUID"  format(uuid)
@@ -360,7 +360,7 @@ func (ctrl AuthenticationController) HandleResetPassword() gin.HandlerFunc {
 
 // HandleMyProfile godoc
 // @Summary      My profile
-// @Description  Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar and profile cover URLs are freshly signed. Includes followerCount, followingCount and viewerIsFollowing.
+// @Description  Return the authenticated user's profile, including display name, bio, vehicle name and private vehicle note. An unset display name falls back to username. Avatar and profile cover URLs are freshly signed. totalDistanceM sums current main-route distances for public completed trips with active membership.
 // @Tags         auth
 // @Produce      json
 // @Security     BearerAuth

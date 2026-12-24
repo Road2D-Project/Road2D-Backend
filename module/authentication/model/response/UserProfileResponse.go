@@ -21,6 +21,7 @@ type UserProfileResponse struct {
 	ViewerIsFollowing  bool    `json:"viewerIsFollowing"`
 	FriendRelation     string  `json:"friendRelation"`
 	CompletedTripCount int64   `json:"completedTripCount"`
+	TotalDistanceM     float64 `json:"totalDistanceM"`
 }
 
 func UserToUserProfileResponse(user *model.User, isOwner bool) UserProfileResponse {

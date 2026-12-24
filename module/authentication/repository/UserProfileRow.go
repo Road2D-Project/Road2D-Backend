@@ -10,4 +10,5 @@ type UserProfileRow struct {
 	ViewerIsFollowing  bool
 	FriendRelation     string
 	CompletedTripCount int64
+	TotalDistanceM     float64
 }

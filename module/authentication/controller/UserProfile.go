@@ -29,5 +29,6 @@ func (ctrl AuthenticationController) writeUserProfile(c *gin.Context, target uui
 	out := response.UserToUserProfileResponse(&row.User, actor.ID == target)
 	out.FollowerCount, out.FollowingCount, out.ViewerIsFollowing = row.FollowerCount, row.FollowingCount, row.ViewerIsFollowing
 	out.FriendRelation, out.CompletedTripCount = row.FriendRelation, row.CompletedTripCount
+	out.TotalDistanceM = row.TotalDistanceM
 	c.JSON(http.StatusOK, out)
 }
