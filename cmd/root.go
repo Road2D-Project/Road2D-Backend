@@ -1,8 +1,11 @@
 package cmd
 
 import (
+	"fmt"
 	"log"
+	"net/url"
 	"os"
+	"strings"
 
 	"Road-To-Destination-BE/cmd/cli/seed"
 	migraterun "Road-To-Destination-BE/cmd/migrate/run"
@@ -28,16 +31,38 @@ var rootCmd = &cobra.Command{
 	},
 }
 
+func setPublicURL(value string) error {
+	value = strings.TrimSpace(value)
+	if value == "0" || value == "" {
+		value = "http://localhost:8080"
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("public URL must be an absolute http or https URL without credentials, query, or fragment")
+	}
+	return os.Setenv("APP_PUBLIC_URL", strings.TrimRight(value, "/"))
+}
+
 func init() {
+	serverCmd := &cobra.Command{
+		Use: "server", Short: "Start the HTTP API",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("public-url") {
+				value, err := cmd.Flags().GetString("public-url")
+				if err != nil {
+					return err
+				}
+				if err := setPublicURL(value); err != nil {
+					return err
+				}
+			}
+			return serverrun.Run()
+		},
+	}
+	serverCmd.Flags().String("public-url", "", "Public API base URL; use 0 for http://localhost:8080")
 	//Register subcommand to root
 	rootCmd.AddCommand(
-		&cobra.Command{
-			Use:   "server",
-			Short: "Start the HTTP API",
-			RunE: func(cmd *cobra.Command, args []string) error {
-				return serverrun.Run()
-			},
-		},
+		serverCmd,
 		seed.NewSeederCommand(),
 		&cobra.Command{
 			Use:   "worker",
