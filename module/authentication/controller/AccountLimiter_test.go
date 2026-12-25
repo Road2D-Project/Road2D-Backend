@@ -50,6 +50,25 @@ func TestLoginLimitsAccountAcrossIPsBeforeCredentialLookup(t *testing.T) {
 	}
 }
 
+func TestEmailLoginLimitsAccountAcrossIPsBeforeCredentialLookup(t *testing.T) {
+	limiter := &deniedAccountLimiter{}
+	router := gin.New()
+	NewAuthenticationController(nil, nil, nil, limiter, nil).RegisterRoutes(router.Group("/v1"))
+	for _, ip := range []string{"192.0.2.1", "192.0.2.2"} {
+		req := httptest.NewRequest(http.MethodPost, "/v1/auth/user/login/email", strings.NewReader(`{"email":"rider@example.com","password":"TestPassword1!"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = ip + ":1234"
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusTooManyRequests {
+			t.Fatalf("IP %s: %d", ip, w.Code)
+		}
+	}
+	if len(limiter.keys) != 2 || limiter.keys[0] != limiter.keys[1] || strings.Contains(limiter.keys[0], "rider@example.com") {
+		t.Fatalf("account keys: %v", limiter.keys)
+	}
+}
+
 func TestForgetPasswordLimitsEmailAcrossIPsBeforeLookup(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	limiter := &deniedAccountLimiter{}

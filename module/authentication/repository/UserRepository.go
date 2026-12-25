@@ -82,6 +82,14 @@ func (u *UserRepository) FindUserByUsername(ctx context.Context, username string
 	return &user, nil
 }
 
+func (u *UserRepository) FindUserByEmail(ctx context.Context, email string) (*model.User, error) {
+	var user model.User
+	if err := u.db.WithContext(ctx).Where("email = ?", email).First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
 func (u *UserRepository) FindUserByID(ctx context.Context, id uuid.UUID) (*model.User, error) {
 	var user model.User
 	if err := u.db.WithContext(ctx).Where("id = ?", id).First(&user).Error; err != nil {

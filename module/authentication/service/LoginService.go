@@ -28,13 +28,26 @@ func NewLoginService(repo LoginRepository) *LoginService {
 
 func (s *LoginService) Login(ctx context.Context, req request.LoginRequest) (string, string, error) {
 	user, err := s.loginRepository.FindUserByUsername(ctx, utils.Santize(req.Username))
+	return loginUser(user, err, req.Password)
+}
+
+type EmailLoginRepository interface {
+	FindUserByEmail(context.Context, string) (*model.User, error)
+}
+
+func LoginByEmail(ctx context.Context, repo EmailLoginRepository, req request.EmailLoginRequest) (string, string, error) {
+	user, err := repo.FindUserByEmail(ctx, utils.Santize(req.Email))
+	return loginUser(user, err, req.Password)
+}
+
+func loginUser(user *model.User, err error, password string) (string, string, error) {
 	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && user == nil) {
 		return "", "", ErrInvalidCredentials
 	}
 	if err != nil {
 		return "", "", fmt.Errorf("%w: %v", ErrAuthUnavailable, err)
 	}
-	if valid, err := user.CheckPassword(req.Password); err != nil || !valid {
+	if valid, err := user.CheckPassword(password); err != nil || !valid {
 		return "", "", ErrInvalidCredentials
 	}
 	return CreateTokenPair(user)

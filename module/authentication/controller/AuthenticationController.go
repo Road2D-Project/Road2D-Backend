@@ -74,6 +74,7 @@ func (ctrl AuthenticationController) RegisterRoutes(router *gin.RouterGroup) {
 		auth := middleware.NewAuthenticationMiddleware(repository.NewUserRepository(ctrl.db))
 		nodeGroup.POST("/user/register", ctrl.rateLimiter.RequireIPLimiter(), ctrl.HandleRegister())
 		nodeGroup.POST("/user/login", ctrl.rateLimiter.RequireIPLimiter(), ctrl.HandleLogin())
+		nodeGroup.POST("/user/login/email", ctrl.rateLimiter.RequireIPLimiter(), ctrl.HandleEmailLogin())
 		nodeGroup.GET("/user/me", auth.RequireAuth(), ctrl.HandleMyProfile())
 		nodeGroup.PATCH("/user/me", auth.RequireAuth(), ctrl.rateLimiter.RequireLimiter(), ctrl.HandleUpdateProfile())
 		nodeGroup.POST("/user/avatar", auth.RequireAuth(), ctrl.HandleRequestAvatar())
